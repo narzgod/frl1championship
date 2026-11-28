@@ -32,6 +32,9 @@ input[type=file]{width:100%;font-size:13px;color:var(--mu)}
 small{color:var(--mu);display:block;margin-top:4px}
 .tc{display:flex;gap:10px;align-items:center;margin-bottom:6px}.tc b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ok{color:#4cd97b;font-size:12px;margin-left:6px}
+.rv{float:right;color:var(--tx);font-weight:700;font-size:13px}
+optgroup{background:#16191d;color:#eceef0}
+input[type=color].wide{width:100%}
 </style></head><body>
 <div id="stage"><canvas id="c" width="1080" height="1350"></canvas>
 <div id="sv"><button class="btn ac" data-save="jpg">Simpan JPG</button><button class="btn" data-save="png">Simpan PNG</button></div></div>
@@ -68,16 +71,20 @@ function packImg(f,max){return new Promise(r=>{const fr=new FileReader;fr.onload
 const dsz=k=>/^ph(:|$)|^car$/.test(k)?900:k=='bg'?1500:520;
 /* ---------- helpers ---------- */
 const FD=()=>`"${Z.fd}",Impact,sans-serif`,FT=()=>`"${Z.ft}",system-ui,sans-serif`;
+const LSOK='letterSpacing' in cx;
 function T(s,x,y,o){s=String(s==null?'':s);o=Object.assign({size:40,w:700,col:Z.tx,al:'left',bl:'alphabetic',fam:'T',st:1,sc:1},o);
- cx.save();const sz=o.size*Z.fs*(o.nofs?1/Z.fs:1);const fam=o.fam=='D'?FD():FT();
- const fnt=k=>`${o.it?'italic ':''}${o.w} ${k}px ${fam}`;
- cx.font=fnt(sz);if(o.ls){try{cx.letterSpacing=o.ls+'px'}catch(e){}}
- let wd=cx.measureText(s).width*o.st,k=sz;
+ if(o.cs=='u')s=s.toUpperCase();else if(o.cs=='l')s=s.toLowerCase();else if(o.cs=='c')s=s.toLowerCase().replace(/(^|[\s\-\/])(\S)/g,(m,a,b)=>a+b.toUpperCase());
+ cx.save();const sz=o.size*Z.fs*(o.nofs?1/Z.fs:1);const fam=o.ff?`"${o.ff}",Impact,sans-serif`:(o.fam=='D'?FD():FT());
+ const fnt=k=>`${o.it?'italic ':''}${o.w} ${k}px ${fam}`,ls=+o.ls||0,man=ls&&!LSOK;
+ cx.font=fnt(sz);if(ls&&LSOK){try{cx.letterSpacing=ls+'px'}catch(e){}}
+ const mw=()=>cx.measureText(s).width+(man?ls*s.length:0);
+ let wd=mw()*o.st,k=sz;
  if(o.maxW&&wd>o.maxW){k=sz*o.maxW/wd;cx.font=fnt(k);wd=o.maxW}
- cx.textAlign=o.al;cx.textBaseline=o.bl;cx.translate(x,y);cx.scale(o.st,1);
+ cx.textAlign=man?'left':o.al;cx.textBaseline=o.bl;cx.translate(x,y);cx.scale(o.st,1);
+ const put=f=>{if(!man){f(s,0)}else{let px=o.al=='center'?-mw()/2:o.al=='right'?-mw():0;for(const c of s){f(c,px);px+=cx.measureText(c).width+ls}}};
  if(o.sh){cx.shadowColor=o.sh[0];cx.shadowBlur=o.sh[1];cx.shadowOffsetY=o.sh[2]||0}
- if(o.fill!==false){cx.fillStyle=o.col;cx.fillText(s,0,0)}
- if(o.sw){cx.shadowColor='transparent';cx.lineWidth=o.sw;cx.strokeStyle=o.sk||'#fff';cx.lineJoin='round';cx.strokeText(s,0,0)}
+ if(o.fill!==false){cx.fillStyle=o.col;put((t,px)=>cx.fillText(t,px,0))}
+ if(o.sw){cx.shadowColor='transparent';cx.lineWidth=o.sw;cx.strokeStyle=o.sk||'#fff';cx.lineJoin='round';put((t,px)=>cx.strokeText(t,px,0))}
  cx.restore();return wd}
 const rr=(x,y,w,h,r)=>{cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)};
 function fillRR(x,y,w,h,r,c){cx.save();cx.fillStyle=c;rr(x,y,w,h,r);cx.fill();cx.restore()}
@@ -110,9 +117,20 @@ const mainCol=()=>{const d=drv(Z.drv);return Z.tmc.main||(d&&d.team?tcol(d.team)
 const LK=()=>Z.type+Z.cn;
 const AD=k=>{Z.ad=Z.ad||{};const n=LK()+':'+k;return Z.ad[n]||(Z.ad[n]={})};
 const adj=(k,x,y,w,h)=>{const a=(Z.ad||{})[LK()+':'+k]||{},s=a.s||1,nw=w*s,nh=h*s;return[x+(w-nw)/2+(a.x||0),y+(h-nh)/2+(a.y||0),nw,nh]};
-/* free text placement (line-up): any text can be dragged on the poster and scaled; offsets are kept per layout like the logos */
-const tadj=k=>{const a=(Z.ad||{})[LK()+':'+k]||{};return{s:a.s||1,x:a.x||0,y:a.y||0}};
-function TX(k,s,x,y,o){const a=tadj(k),sz=(o.size||40)*a.s,nx=x+a.x,ny=y+a.y,w=T(s,nx,ny,Object.assign({},o,{size:sz,maxW:o.maxW?o.maxW*a.s:0})),hs=sz*Z.fs,al=o.al||'left';
+/* ---------- line-up helpers: every element has its own settings and can also take settings from its group ("Semua foto", "Semua nama depan", ...) ---------- */
+const LUD={cw:376,cg:64,rg:18,oy:0,rad:9,lt:4,bw:.5,fit:true,sh:true,one:true,pl:'#ffffff',fc:'#262626'};
+const LU=()=>Object.assign({},LUD,Z.lu||{});
+const lum=c=>{const m=/^#?([0-9a-f]{6})$/i.exec(c||'');if(!m)return .5;const n=parseInt(m[1],16);return(.299*(n>>16&255)+.587*(n>>8&255)+.114*(n&255))/255};
+const hex=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#444444';
+const GK=k=>/^G:/.test(k)?k.slice(2):/^cd/.test(k)?'card':/^pf/.test(k)?'photo':/^nf/.test(k)?'first':/^nl/.test(k)?'last':/^tl/.test(k)?'logo':/^t[12]$/.test(k)?'title':'';
+function ST(k){const A=Z.ad||{},p=LK()+':',a=A[p+k]||{},g=k.indexOf('G:')==0?{}:(A[p+'G:'+GK(k)]||{}),pk=f=>a[f]!=null&&a[f]!==''?a[f]:g[f];
+ return{s:(a.s||1)*(g.s||1),x:(a.x||0)+(g.x||0),y:(a.y||0)+(g.y||0),ls:pk('ls'),st:pk('st'),col:pk('col'),ff:pk('ff'),w:pk('w'),cs:pk('cs'),cb:pk('cb')}}
+const adj2=(k,x,y,w,h)=>{const a=ST(k),nw=w*a.s,nh=h*a.s;return[x+(w-nw)/2+a.x,y+(h-nh)/2+a.y,nw,nh]};
+function RSO(k,o){const a=ST(k),oo=Object.assign({},o);oo.size=(o.size||40)*a.s;oo.maxW=o.maxW?o.maxW*a.s:0;
+ if(a.ls!=null)oo.ls=+a.ls;if(a.st!=null)oo.st=+a.st;if(a.col)oo.col=a.col;if(a.ff)oo.ff=a.ff;if(a.w)oo.w=+a.w;if(a.cs)oo.cs=a.cs;
+ if(oo.maxW&&((a.st!=null&&+a.st>1)||(a.ls!=null&&+a.ls>(o.ls||0))))oo.maxW=0; /* the user widened the text on purpose: do not shrink it back */
+ return[oo,a]}
+function TX(k,s,x,y,o){const[oo,a]=RSO(k,o),nx=x+a.x,ny=y+a.y,w=T(s,nx,ny,oo),hs=oo.size*Z.fs,al=o.al||'left';
  HIT.push({k,b:[al=='center'?nx-w/2:al=='right'?nx-w:nx,ny-hs*(o.bl=='middle'?.6:.85),w,hs*1.2]});return w}
 const SPL=()=>{Z.sp=Z.sp||{};return Z.sp[LK()]||(Z.sp[LK()]=[])};
 let HIT=[];
@@ -230,17 +248,37 @@ function gridB(){const D=parseGrid();
   if(d.pen){const fs=Math.max(13,Math.min(18,(rh-ph)*.55)),tw=T('GRID PENALTY '+d.pen,0,0,{size:fs,w:700,fill:false}),w=Math.min(pw-40,tw+30),h=Math.min(36,Math.max(24,rh-ph+4)),tx2=col?px+pw-w:px,ty=y+ph-6;
    fillRR(tx2,ty,w,h,4,'#e10600');T('GRID PENALTY '+d.pen,tx2+w/2,ty+h/2+1,{size:fs,w:700,al:'center',bl:'middle',col:'#fff',maxW:w-18})}});
  if(Z.series)T(Z.series.toUpperCase(),W/2,H-60,{size:36,fam:'D',w:700,al:'center',ls:6,maxW:700,col:'rgba(255,255,255,.95)'})}
-function lineup(){const L=parseLine();
- LGD(40,30,240,84);
- TX('t1',Z.t1,W/2,130,{size:96,fam:'D',w:700,al:'center',col:Z.ac,maxW:960,ls:3});TX('t2',Z.t2,W/2,236,{size:100,fam:'D',w:700,al:'center',maxW:980,ls:3});
- const n=L.length,rows=Math.max(1,Math.ceil(n/2)),top=290,avail=H-top-30,pitch=Math.min(360,avail/rows),cw=480,oy=top+(avail-rows*pitch)/2;
- L.forEach((t,i)=>{const col=i%2,row=Math.floor(i/2),alone=(i==n-1&&n%2==1),ca=tadj('cd'+i),x=(alone?(W-cw)/2:(col?560:40))+ca.x,y=oy+row*pitch+ca.y,col1=tcol(t.team),h=pitch-14,tm=tmo(t.team)||{};
-  const pb=h*.76;[[adj('ph'+i+'0',x+6,y,cw*.5,pb),'ph'+i+'0',t.d[0]],[adj('ph'+i+'1',x+cw*.5-6,y,cw*.5,pb),'ph'+i+'1',t.d[1]]].forEach(([b,k,id])=>{photo(IMG['ph:'+id],{x:b[0],y:b[1],w:b[2],h:b[3]},{s:1});HIT.push({k,b})});
-  fillRR(x+16,y+h*.46,cw-32,h*.28,0,col1);
-  const lg=IMG['tl:'+t.team];if(lg){const k=tm.ls||1,lw=120*k,lh=h*.34*k,b=adj('tl'+i,x+cw/2-lw/2,y+h*.6-lh/2,lw,lh);contain(lg,b[0],b[1],b[2],b[3]);HIT.push({k:'tl'+i,b})}else TX('tl'+i,(tm.name||'').toUpperCase(),x+cw/2,y+h*.6,{size:h*.15,fam:'D',al:'center',bl:'middle',maxW:200,col:'#fff'});
-  fillRR(x,y+h*.74,cw,h*.28,4,'#fff');
-  t.d.forEach((id,k)=>{const dd=drv(id)||{},s=[dd.first||'',dd.last||''],ax=k?x+cw-16:x+16,al=k?'right':'left',key='dn'+i+k,y1=y+h*.86,y2=y1+h*.1*tadj(key).s;
-   TX(key,s[0],ax,y1,{size:h*.1,w:400,col:'#444',al,bl:'middle',maxW:cw/2-26});TX(key,(s[1]||'').toUpperCase(),ax,y2,{size:h*.15,fam:'D',w:700,col:col1,al,bl:'middle',maxW:cw/2-26})})})}
+/* driver photo: fitted in its box, bottom-anchored, cropped from the bottom, never drawn over the name plate */
+function lpPh(k,img,bx,by,bw,bh,ly){const a=ST(k),cb=Math.max(0,Math.min(92,+a.cb||0))/100;
+ if(!img){const w=bw*a.s,h=bh*a.s;sil({x:bx+(bw-w)/2+a.x,y:by+bh-h+a.y,w,h},'rgba(0,0,0,.32)');HIT.push({k,b:[bx,by,bw,bh]});return}
+ const sh=img.height*(1-cb),f=Math.min(bw/img.width,bh/sh)*a.s,w=img.width*f,h=sh*f,dx=bx+(bw-w)/2+a.x,dy=by+bh-h+a.y;
+ cx.save();cx.beginPath();cx.rect(-W,-H,3*W,H+ly);cx.clip();try{cx.imageSmoothingQuality='high'}catch(e){}cx.drawImage(img,0,0,img.width,sh,dx,dy,w,h);cx.restore();
+ HIT.push({k,b:[dx,dy,w,Math.max(20,Math.min(h,ly-dy))]})}
+function lineup(){const L=parseLine(),U=LU(),one=U.one!==false,n=L.length,rows=Math.max(1,Math.ceil(n/2)),cw=U.cw,ch=cw*.516,ph=cw*.156,bh=cw*.242;
+ LGD(W/2-200,one?40:26,400,one?90:80);
+ let top;
+ if(one){const[o1]=RSO('t1',{size:100,fam:'D',w:700,col:Z.ac,ls:3}),[o2]=RSO('t2',{size:100,fam:'D',w:700,col:Z.tx,ls:3});
+  const w1=Z.t1?T(Z.t1,0,0,Object.assign({},o1,{fill:false,maxW:0})):0,w2=Z.t2?T(Z.t2,0,0,Object.assign({},o2,{fill:false,maxW:0})):0,gp=Z.t1&&Z.t2?32:0,tot=Math.max(1,w1+w2+gp),f=Math.min(.8,770/tot),x0=W/2-tot*f/2;
+  if(Z.t1)TX('t1',Z.t1,x0,184,{size:100*f,fam:'D',w:700,col:Z.ac,ls:3,bl:'middle'});
+  if(Z.t2)TX('t2',Z.t2,x0+(w1+gp)*f,184,{size:100*f,fam:'D',w:700,col:Z.tx,ls:3,bl:'middle'});top=236}
+ else{TX('t1',Z.t1,W/2,130,{size:96,fam:'D',w:700,al:'center',col:Z.ac,maxW:960,ls:3});TX('t2',Z.t2,W/2,236,{size:100,fam:'D',w:700,al:'center',maxW:980,ls:3});top=300}
+ const avail=H-77-top;let pitch=ch+U.rg;if(U.fit!==false&&rows>1)pitch=Math.min(pitch,(avail-ch)/(rows-1));
+ const oy=top+Math.max(0,(avail-((rows-1)*pitch+ch))/2)+U.oy;
+ L.forEach((t,i)=>{const col=i%2,row=Math.floor(i/2),alone=(i==n-1&&n%2==1),ca=ST('cd'+i),
+  x=(alone?(W-cw)/2:col?W/2+U.cg/2:W/2-U.cg/2-cw)+ca.x,y=oy+row*pitch+ca.y,tm=tmo(t.team)||{},c1=t.team?tcol(t.team):'#454b55',
+  acc=tm.ac||(lum(c1)>.82?'#111111':c1),pl=tm.pc||U.pl,py=y+ch-ph,pad=cw*.07,r=U.rad,bww=cw*U.bw;
+  HIT.push({k:'cd'+i,b:[x,y,cw,ch]});
+  cx.fillStyle=c1;cx.fillRect(x+(cw-bww)/2,py-bh,bww,bh); /* team colour banner behind the drivers */
+  const lg=IMG['tl:'+t.team];
+  if(lg){const k0=tm.ls||1,w0=cw*.26*k0,h0=bh*.82*k0,b=adj2('tl'+i,x+cw/2-w0/2,py-bh/2-h0/2,w0,h0);contain(lg,b[0],b[1],b[2],b[3]);HIT.push({k:'tl'+i,b})}
+  else TX('tl'+i,(tm.name||'').toUpperCase(),x+cw/2,py-bh/2,{size:cw*.055,fam:'D',w:700,al:'center',bl:'middle',maxW:cw*.28,col:lum(c1)>.6?'#111111':'#ffffff'});
+  t.d.forEach((id,k)=>lpPh('pf'+i+k,IMG['ph:'+id],x+cw*(k?.625:.005),y,cw*.37,py-y,py));
+  const pth=()=>{cx.beginPath();if(cx.roundRect)cx.roundRect(x,py,cw,ph,[2,2,r,r]);else cx.rect(x,py,cw,ph)};
+  cx.save();if(U.sh!==false){cx.shadowColor='rgba(0,0,0,.35)';cx.shadowBlur=14;cx.shadowOffsetY=4}cx.fillStyle=pl;pth();cx.fill();cx.restore();
+  cx.save();pth();cx.clip();cx.fillStyle=acc;cx.fillRect(x,py,cw,U.lt);cx.restore(); /* thin colour line on top of the plate */
+  t.d.forEach((id,k)=>{const dd=drv(id)||{},al=k?'right':'left',ax=k?x+cw-pad:x+pad,mw=cw/2-pad*1.5;
+   TX('nf'+i+k,dd.first||'',ax,py+ph*.32,{size:ph*.4,w:700,col:U.fc,al,bl:'middle',maxW:mw});
+   TX('nl'+i+k,dd.last||'',ax,py+ph*.68,{size:ph*.47,fam:'D',w:700,col:acc,al,bl:'middle',maxW:mw,cs:'u'})})})}
 function winnerA(){
  LGD(340,34,400,84);
  photo(curPh(),{x:40,y:100,w:1000,h:1130},{s:Z.ps,x:Z.px,y:Z.py});
@@ -259,9 +297,9 @@ function winnerB(){
  T((Z.first||'').toUpperCase(),W-60,1060,{size:36,w:400,al:'right',ls:4,maxW:600,sh:['rgba(0,0,0,.65)',10]});
  const tl=curTl();if(tl){const b=adj('tm',W-250,1210,200,110);contain(tl,b[0],b[1],b[2],b[3]);HIT.push({k:'tm',b})}if(Z.series)T(Z.series,60,H-48,{size:36,fam:'D',w:700,it:1,maxW:500})}
 const TPL={pole:[poleA,poleB],fastest:[poleA,poleB],grid:[gridA,gridB],lineup:[lineup],winner:[winnerA,winnerB]};
-let DRAG=null;
+let DRAG=null,HLK=null,hlT=0,CT=0;const flash=k=>{HLK=k;clearTimeout(hlT);hlT=setTimeout(()=>{HLK=null;redraw()},1100)};const syncUI=()=>document.querySelectorAll('input[data-zp]').forEach(t=>{const v=gp(Z,t.dataset.zp);if(v!=null){t.value=v;const l=t.previousElementSibling,sp=l&&l.querySelector&&l.querySelector('.rv');if(sp)sp.textContent=v}});
 function draw(){HIT=[];cx.clearRect(0,0,W,H);cx.save();drawBG();const f=(TPL[Z.type]||TPL.pole)[Math.min(Z.cn,(TPL[Z.type]||[]).length-1)];try{f();drawSp()}catch(e){console.error(e)}
- if(DRAG){const h=HIT.find(x=>x.k==DRAG.k);if(h){cx.save();cx.setLineDash([14,10]);cx.lineWidth=4;cx.strokeStyle='#ffd400';cx.strokeRect(h.b[0]-4,h.b[1]-4,h.b[2]+8,h.b[3]+8);cx.restore()}}
+ const hk=DRAG?DRAG.k:HLK;if(hk){const hs=hk.indexOf('G:')==0?HIT.filter(x=>('G:'+GK(x.k))==hk):HIT.filter(x=>x.k==hk).slice(0,1);hs.forEach(h=>{cx.save();cx.setLineDash([14,10]);cx.lineWidth=4;cx.strokeStyle='#ffd400';cx.strokeRect(h.b[0]-4,h.b[1]-4,h.b[2]+8,h.b[3]+8);cx.restore()})}
  cx.restore()}
 /* drag any logo / sponsor directly on the poster */
 (()=>{const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
@@ -270,11 +308,11 @@ function draw(){HIT=[];cx.clearRect(0,0,W,H);cx.save();drawBG();const f=(TPL[Z.t
  cv.addEventListener('pointermove',e=>{if(!DRAG)return;const[x,y]=pt(e),dx=x-DRAG.x,dy=y-DRAG.y;DRAG.x=x;DRAG.y=y;
   if(DRAG.k.startsWith('sp:')){const q=SPL().find(z=>'sp:'+z.id==DRAG.k);if(q){q.x+=dx;q.y+=dy}}else{const a=AD(DRAG.k);a.x=(a.x||0)+dx;a.y=(a.y||0)+dy}
   save();redraw()});
- const end=()=>{if(DRAG){DRAG=null;redraw();if(tab==3||(tab==1&&Z.type=='lineup'))render()}};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end)})();
+ const end=()=>{if(DRAG){const k=DRAG.k;DRAG=null;if(tab==6&&Z.type=='lineup')flash(k);redraw();if(tab==3||(tab==6&&Z.type=='lineup'))render()}};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end)})();
 
 const redraw=()=>{cancelAnimationFrame(rq);rq=requestAnimationFrame(draw)};
 /* ---------- UI ---------- */
-const TABS=['Jenis','Isi','Data','Logo','Latar','Gaya'];let tab=0;
+const TABS=['Jenis','Isi','Data','Logo','Latar','Gaya','Atur'];let tab=0;
 const opts=(a,v)=>a.map(([k,n])=>`<option value="${esc(k)}" ${k==v?'selected':''}>${esc(n)}</option>`).join('');
 const fi=(k,l,ph)=>`<label>${l}</label><input type="text" data-k="${k}" value="${esc(Z[k])}" placeholder="${esc(ph||'')}">`;
 const up=(key,l,note)=>`<label>${l}${IMG[key]?'<span class="ok">terpasang</span>':''}</label><div class="row"><input type="file" accept="image/*" data-img="${esc(key)}"><button class="btn x" data-del="${esc(key)}">Hapus</button></div>${note?`<small>${note}</small>`:''}`;
@@ -283,7 +321,7 @@ const col=(k,l)=>`<label>${l}</label><input type="color" data-k="${k}" value="${
 const gp=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
 const sp2=(o,p,v)=>{const a=p.split('.'),l=a.pop();let c=o;a.forEach(k=>{c=c[k]==null?(c[k]={}):c[k]});c[l]=v};
 const pin=(p,l,ph)=>`<label>${l}</label><input type="text" data-pp="${p}" value="${esc(gp(P,p))}" placeholder="${esc(ph||'')}">`;
-const zr=(p,l,min,max,st,dv)=>{const v=gp(Z,p);return`<label>${l}</label><input type="range" data-zp="${p}" min="${min}" max="${max}" step="${st}" value="${v==null?dv:v}">`};
+const zr=(p,l,min,max,st,dv)=>{const v=gp(Z,p),vv=v==null?dv:v;return`<label>${l}<span class="rv">${vv}</span></label><input type="range" data-zp="${p}" min="${min}" max="${max}" step="${st}" value="${vv}">`};
 const prg=(p,l,min,max,st,dv)=>{const v=gp(P,p);return`<label>${l}</label><input type="range" data-pp="${p}" min="${min}" max="${max}" step="${st}" value="${v==null?dv:v}">`};
 const tOpts=()=>[['','— pilih tim —']].concat(P.teams.map(t=>[t.id,t.name]));
 const dOpts=()=>[['','— pilih pembalap —']].concat(P.drivers.map(d=>[d.id,dFull(d)+(d.team&&tmo(d.team)?' · '+tmo(d.team).name:'')]));
@@ -316,12 +354,50 @@ function panelIsi(){const t=Z.type,c=Z.cn;let h='';ensureRows();
  if(t=='grid'){h+=`<div class="card"><h3>Judul</h3>${fi('t1','Judul','STARTING GRID')}${fi('gp','Nama GP / sirkuit','JEDDAH')}${fi('round','Ronde','ROUND 4')}${c==1?fi('sub','Sub judul','E-PRIX MIAMI 2026'):''}</div>
   <div class="card"><h3>Urutan grid</h3><small>Maksimal 10 pembalap. Pilih pembalap tiap posisi (ketik untuk mencari). Isi penalti jika ada, contoh +3.</small><div class="g3" style="margin:8px 0">${[4,6,8,10].map(n=>`<button class="btn ${Z.gn==n?'sel':''}" data-gn="${n}">${n} pembalap</button>`).join('')}</div>${P.drivers.length?'':'<small>Daftar pembalap masih kosong. Isi di tab Data.</small>'}${Z.grid.slice(0,Z.gn).map((r,i)=>`<div class="card" style="margin:8px 0 0"><b>P${i+1}</b>${dsel('data-gd="'+i+'"',r.d)}<label>Penalti (opsional)</label><input type="text" data-gpen="${i}" value="${esc(r.pen)}" placeholder="+3"></div>`).join('')}</div>`}
  if(t=='lineup'){h+=`<div class="card"><h3>Judul</h3>${fi('t1','Baris 1','SEASON 12')}${fi('t2','Baris 2','DRIVER LINE-UP')}</div>
-  <div class="card"><h3>Susunan tim</h3><small>Minimal 5, maksimal 10 tim. Desain menyesuaikan jumlah tim.</small><div class="g3" style="margin:8px 0">${[5,6,7,8,9,10].map(n=>`<button class="btn ${Z.ln==n?'sel':''}" data-ln="${n}">${n} tim</button>`).join('')}</div>${Z.line.slice(0,Z.ln).map((r,i)=>`<div class="card" style="margin:8px 0 0"><b>Tim ${i+1}</b><label>Tim</label><select data-lt="${i}" data-cb="1">${opts(tOpts(),r.t)}</select><label>Pembalap 1</label>${dsel('data-ld="'+i+'.d1"',r.d1)}<label>Pembalap 2</label>${dsel('data-ld="'+i+'.d2"',r.d2)}</div>`).join('')}</div>${lineFree()}`}
+  <div class="card"><h3>Susunan tim</h3><small>Minimal 5, maksimal 10 tim. Desain menyesuaikan jumlah tim.</small><div class="g3" style="margin:8px 0">${[5,6,7,8,9,10].map(n=>`<button class="btn ${Z.ln==n?'sel':''}" data-ln="${n}">${n} tim</button>`).join('')}</div>${Z.line.slice(0,Z.ln).map((r,i)=>`<div class="card" style="margin:8px 0 0"><b>Tim ${i+1}</b><label>Tim</label><select data-lt="${i}" data-cb="1">${opts(tOpts(),r.t)}</select><label>Pembalap 1</label>${dsel('data-ld="'+i+'.d1"',r.d1)}<label>Pembalap 2</label>${dsel('data-ld="'+i+'.d2"',r.d2)}</div>`).join('')}</div><div class="card"><small>Foto pembalap, teks, warna kartu dan tata letak diatur di tab <b>Atur</b>.</small><button class="btn ac" data-tab="6" style="width:100%;margin-top:8px">Buka tab Atur</button></div>`}
  return h}
 let SEL='t1';
-const lineEls=()=>{const e=[['t1','Judul baris 1'],['t2','Judul baris 2']];Z.line.slice(0,Z.ln).forEach((r,i)=>{const n='Tim '+(i+1)+' · ';e.push(['cd'+i,n+'seluruh kartu (geser)'],['ph'+i+'0',n+'foto pembalap 1'],['ph'+i+'1',n+'foto pembalap 2'],['dn'+i+'0',n+'nama pembalap 1'],['dn'+i+'1',n+'nama pembalap 2'],['tl'+i,n+'logo / nama tim'])});return e};
-function lineFree(){const K=LK(),els=lineEls(),sel=els.some(x=>x[0]==SEL)?SEL:'t1';
- return`<div class=\"card\"><h3>Atur bebas posisi &amp; ukuran</h3><small>Sentuh foto, nama, logo atau judul langsung di poster lalu geser dengan jari. Atau pilih elemen di sini dan pakai slider.</small><label>Elemen</label><select data-selel=\"1\">${opts(els,sel)}</select>${sel.startsWith('cd')?'':zr('ad.'+K+':'+sel+'.s','Ukuran',.3,3,.02,1)}${zr('ad.'+K+':'+sel+'.x','Geser kiri / kanan',-700,700,2,0)}${zr('ad.'+K+':'+sel+'.y','Geser atas / bawah',-700,700,2,0)}<button class=\"btn\" data-adr=\"${sel}\" style=\"margin-top:8px\">Kembalikan elemen ini</button><button class=\"btn x\" data-adrall=\"1\" style=\"margin-top:8px;width:100%\">Kembalikan semua posisi line-up</button></div>`}
+const lineEls=()=>{const e=[{g:'Judul & logo liga',o:[['t1','Judul baris 1'],['t2','Judul baris 2'],['G:title','Semua judul'],['lg','Logo liga']]},
+ {g:'Semua kartu sekaligus',o:[['G:photo','Semua foto pembalap'],['G:first','Semua nama depan'],['G:last','Semua nama belakang'],['G:logo','Semua logo / nama tim'],['G:card','Semua kartu (geser)']]}];
+ Z.line.slice(0,Z.ln).forEach((r,i)=>{const t=tmo(r.t);e.push({g:'Tim '+(i+1)+(t&&t.name?' · '+t.name:''),o:[['cd'+i,'Seluruh kartu (geser)'],['pf'+i+'0','Foto pembalap 1'],['pf'+i+'1','Foto pembalap 2'],['nf'+i+'0','Nama depan 1'],['nl'+i+'0','Nama belakang 1'],['nf'+i+'1','Nama depan 2'],['nl'+i+'1','Nama belakang 2'],['tl'+i,'Logo / nama tim']]})});return e};
+const tiOf=k=>{const m=/^(?:cd|tl)(\d)$/.exec(k)||/^(?:pf|nf|nl)(\d)\d$/.exec(k);return m?+m[1]:null};
+const selKind=k=>{if(k.indexOf('G:')==0){const g=k.slice(2);return g=='card'?'card':g=='photo'?'photo':g=='logo'?'logo':'text'}return/^cd/.test(k)?'card':/^pf/.test(k)?'photo':/^tl/.test(k)?'logo':k=='lg'?'lg':'text'};
+const teamAcc=t=>t?(t.ac||(lum(tcol(t.id))>.82?'#111111':tcol(t.id))):'#111111';
+const defCol=k=>{const g=k.indexOf('G:')==0?k.slice(2):GK(k),ti=tiOf(k),tm=ti!=null&&Z.line[ti]?tmo(Z.line[ti].t):null;
+ return hex(g=='title'?(k=='t1'?Z.ac:Z.tx):g=='first'?LU().fc:g=='last'?teamAcc(tm):'#ffffff')};
+function panelAtur(){if(Z.type!='lineup')return'';ensureRows();const K=LK(),U=LU(),els=lineEls();
+ if(!els.some(g=>g.o.some(x=>x[0]==SEL)))SEL='t1';
+ const kind=selKind(SEL),pre='ad.'+K+':'+SEL+'.',ti=tiOf(SEL),grp=SEL.indexOf('G:')==0;if(ti!=null&&ti<Z.ln)CT=ti;if(CT>=Z.ln)CT=0;
+ const sv=(f,dv)=>{const v=gp(Z,pre+f);return v==null||v===''?dv:v},tdl=(grp?SEL.slice(2):GK(SEL))=='title'?3:0;
+ let h=`<div class="card"><h3>Atur elemen</h3><small>Paling mudah: sentuh foto, nama atau logo langsung di poster, lalu geser dengan jari. Kotak kuning menandai elemen yang dipilih. Atau pilih dari daftar ini.</small><label>Elemen yang diatur</label><select data-selel="1">${els.map(g=>`<optgroup label="${esc(g.g)}">${opts(g.o,SEL)}</optgroup>`).join('')}</select>`;
+ if(grp)h+='<small>Berlaku untuk SEMUA elemen sejenis. Pengaturan satu elemen tetap bisa menambah atau menimpanya.</small>';
+ if(kind!='card')h+=zr(pre+'s',kind=='photo'?'Ukuran foto':kind=='text'?'Ukuran huruf':'Ukuran',.3,3,.02,1);
+ h+=zr(pre+'x','Geser kiri / kanan',-700,700,1,0)+zr(pre+'y','Geser atas / bawah',-700,700,1,0)
+  +`<div class="g3" style="margin-top:10px"><button class="btn" data-nu="x:-1">◀</button><button class="btn" data-nu="y:-1">▲</button><button class="btn" data-nu="x:1">▶</button>${kind!='card'?'<button class="btn" data-nu="s:-.02">Kecil −</button>':'<span></span>'}<button class="btn" data-nu="y:1">▼</button>${kind!='card'?'<button class="btn" data-nu="s:.02">Besar +</button>':'<span></span>'}</div><small>Tombol panah menggeser 1 titik setiap disentuh (untuk geseran halus).</small>`;
+ if(kind=='photo')h+=zr(pre+'cb','Potong bawah foto (%)',0,90,1,0)+'<small>Membuang bagian bawah foto (misalnya badan atau kaki). Foto otomatis dibesarkan lagi supaya pas di kotaknya.</small>';
+ if(kind=='text'||kind=='logo'){
+  if(kind=='logo')h+='<small>Pengaturan huruf di bawah hanya dipakai kalau tim tidak punya logo (nama tim ditulis).</small>';
+  h+=zr(pre+'ls','Jarak antar huruf (minus = rapat, plus = renggang)',-6,40,.5,tdl)+zr(pre+'st','Lebar huruf (kecil = ramping, besar = lebar)',.5,1.8,.02,1)
+   +`<label>Warna huruf</label><div class="row"><input type="color" data-zs="${pre}col" value="${hex(sv('col',defCol(SEL)))}"><button class="btn" data-clrcol="1">Warna bawaan</button></div>`
+   +`<label>Ketebalan huruf</label><select data-zs="${pre}w">${opts([['','Bawaan'],['400','Tipis'],['700','Tebal']],String(sv('w','')))}</select>`
+   +`<label>Huruf besar / kecil</label><select data-zs="${pre}cs">${opts([['','Bawaan'],['n','Sesuai ketikan'],['u','HURUF BESAR'],['l','huruf kecil'],['c','Kapital Awal']],sv('cs',''))}</select>`
+   +`<label>Font</label><select data-zs="${pre}ff">${opts([['','Bawaan']].concat(fontList().filter(x=>x[0]!='__up__')),sv('ff',''))}</select>`}
+ h+=`<button class="btn" data-adr="${SEL}" style="margin-top:12px;width:100%">Kembalikan pengaturan elemen ini</button></div>`;
+ const r=Z.line[CT]||{},idx=P.teams.findIndex(x=>x.id==r.t),tm2=P.teams[idx];
+ h+=`<div class="card"><h3>Warna kartu</h3><label>Kartu milik tim</label><select data-selct="1">${opts(Z.line.slice(0,Z.ln).map((x,i)=>{const t=tmo(x.t);return[String(i),'Tim '+(i+1)+(t?' · '+t.name:'')]}),String(CT))}</select>`;
+ if(tm2){const c1=tcol(tm2.id);
+  h+=`<label>Warna banner (kotak di belakang logo)</label><input class="wide" type="color" data-pp="teams.${idx}.c" value="${hex(c1)}">
+<label>Warna garis tipis &amp; nama belakang</label><input class="wide" type="color" data-pp="teams.${idx}.ac" value="${hex(teamAcc(tm2))}">
+<label>Warna kartu nama (kotak bawah)</label><input class="wide" type="color" data-pp="teams.${idx}.pc" value="${hex(tm2.pc||U.pl)}">
+<div class="g2" style="margin-top:10px"><button class="btn" data-tcr="${idx}">Warna otomatis</button><button class="btn" data-tpall="${idx}">Kartu nama ini untuk semua tim</button></div>`}
+ else h+='<small>Kartu ini belum punya tim. Pilih tim dulu di tab Isi.</small>';
+ h+=`<label>Warna kartu nama bawaan (semua tim)</label><input class="wide" type="color" data-zs="lu.pl" value="${hex(U.pl)}"><label>Warna nama depan bawaan</label><input class="wide" type="color" data-zs="lu.fc" value="${hex(U.fc)}"></div>`;
+ h+=`<div class="card"><h3>Tata letak kartu</h3>${zr('lu.cw','Lebar kartu',260,470,2,U.cw)}${zr('lu.cg','Jarak kolom kiri-kanan',0,160,2,U.cg)}${zr('lu.rg','Jarak antar baris',0,80,1,U.rg)}${zr('lu.oy','Geser semua kartu atas / bawah',-300,300,2,U.oy)}${zr('lu.rad','Lengkung sudut kartu nama',0,30,1,U.rad)}${zr('lu.lt','Tebal garis warna di atas kartu nama',0,14,1,U.lt)}${zr('lu.bw','Lebar banner warna',.3,1,.01,U.bw)}
+<label><input type="checkbox" data-zc="lu.one" ${U.one!==false?'checked':''} style="width:auto;margin-right:8px">Judul satu baris (seperti contoh)</label>
+<label><input type="checkbox" data-zc="lu.fit" ${U.fit!==false?'checked':''} style="width:auto;margin-right:8px">Rapatkan baris otomatis supaya semua kartu muat</label>
+<label><input type="checkbox" data-zc="lu.sh" ${U.sh!==false?'checked':''} style="width:auto;margin-right:8px">Bayangan di bawah kartu nama</label>
+<div class="g2" style="margin-top:10px"><button class="btn x" data-lureset="1">Kembalikan tata letak</button><button class="btn x" data-adrall="1">Kembalikan semua elemen</button></div></div>`;
+ return h}
 function panelLatar(){const m=Z.bgm;return`<div class="card"><h3>Latar poster</h3><div class="g3"><button class="btn ${m=='preset'?'sel':''}" data-bgm="preset">Desain</button><button class="btn ${m=='custom'?'sel':''}" data-bgm="custom">Gambar sendiri</button><button class="btn ${m=='flat'?'sel':''}" data-bgm="flat">Satu warna</button></div></div>
 ${m=='preset'?`<div class="card"><h3>Desain latar</h3><label>Pilih desain</label><select data-k="bgk" data-bgsel="1">${opts(BGN,Z.bgk)}</select>${col('bg1','Warna utama')}${col('bg2','Warna aksen')}<button class="btn" data-bgdef="1" style="margin-top:10px;width:100%">Pakai warna bawaan desain ini</button></div>`:''}
 ${m=='flat'?`<div class="card"><h3>Warna latar</h3>${col('bg1','Warna')}</div>`:''}
@@ -335,8 +411,9 @@ const b64=buf=>{let s='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=3
 const fontOk=buf=>{const u=new Uint8Array(buf.slice(0,4)),t=String.fromCharCode(u[0],u[1],u[2],u[3]);return(u[0]==0&&u[1]==1&&u[2]==0&&u[3]==0)||t=='OTTO'||t=='true'||t=='wOFF'||t=='wOF2'};
 const loadUF=f=>new FontFace(f.n,`url(${f.d})`).load().then(ff=>{document.fonts.add(ff);if(!EXTRA.includes(f.n))EXTRA.push(f.n)});
 const fontList=()=>[['MotoGP Display','MotoGP Display'],['MotoGP Text','MotoGP Text'],['Impact','Impact'],['Arial Black','Arial Black'],['Georgia','Georgia'],['system-ui','Sans-serif sistem']].concat(EXTRA.map(n=>[n,n]),[['__up__','+ Upload font sendiri...']]);
-function render(){$('#tabs').innerHTML=TABS.map((n,i)=>`<button class="${i==tab?'on':''}" data-tab="${i}">${n}</button>`).join('');
- $('#panels').innerHTML=`<div class="p on">${[panelJenis,panelIsi,panelData,panelLogo,panelLatar,panelGaya][tab]()}</div>`}
+function render(){const lu=Z.type=='lineup';if(tab==6&&!lu)tab=0;const ord=lu?[0,1,6,2,3,4,5]:[0,1,2,3,4,5];
+ $('#tabs').innerHTML=ord.map(i=>`<button class="${i==tab?'on':''}" data-tab="${i}">${TABS[i]}</button>`).join('');
+ $('#panels').innerHTML=`<div class="p on">${[panelJenis,panelIsi,panelData,panelLogo,panelLatar,panelGaya,panelAtur][tab]()}</div>`}
 function setType(t){Z.type=t;Z.cn=0;applyDef()}
 function applyDef(){const d=DD[Z.type];Z.t1=d.t1;Z.t2=d.t2;const k=d.bg[Math.min(Z.cn,d.bg.length-1)];Z.bgk=k;Z.bg1=BGDEF[k][0];Z.bg2=BGDEF[k][1];Z.bgm=Z.bgm=='custom'?'custom':'preset';
  if(Z.type=='fastest'){Z.value='1:11.255';Z.first='Stoffel';Z.last='Vandoorne';Z.gp='';Z.round='ROUND SIX';Z.f1='ROUND SIX'}else if(Z.type=='pole'){Z.value='1:09.139';Z.first='Felipe';Z.last='Drugovich';Z.gp='SHANGHAI';Z.round='ROUND 13'}
@@ -350,7 +427,7 @@ function importHub(){let h;try{h=JSON.parse(localStorage.getItem('f1c-hub'))}cat
  if(!h||!h.drivers||!h.drivers.length){alert('Data fRacing Legends belum ada. Isi dulu dari menu utama.');return}
  if(!confirm('Ganti daftar pembalap & tim dengan data fRacing Legends? Foto dan logo dengan nama sama tetap dipakai.'))return;
  const L=v=>String(v||'').trim().toLowerCase(),oldT=P.teams,oldD=P.drivers,oldImg=Object.assign({},P.img),keep={};
- const teams=h.teams.map((t,i)=>{const o=oldT.find(x=>L(x.name)==L(t.name)),id=o?o.id:uid('t'+i);if(o&&P.img['tl:'+o.id])keep['tl:'+id]=P.img['tl:'+o.id];return{id,name:t.name,c:t.col||PAL[i%PAL.length],ls:o?o.ls:1,nb:o?o.nb:false}});
+ const teams=h.teams.map((t,i)=>{const o=oldT.find(x=>L(x.name)==L(t.name)),id=o?o.id:uid('t'+i);if(o&&P.img['tl:'+o.id])keep['tl:'+id]=P.img['tl:'+o.id];return{id,name:t.name,c:t.col||PAL[i%PAL.length],ls:o?o.ls:1,nb:o?o.nb:false,ac:o?o.ac:undefined,pc:o?o.pc:undefined}});
  const drivers=h.drivers.map((d,i)=>{const w=String(d.name).trim().split(/\s+/),o=oldD.find(x=>L(dFull(x))==L(d.name)),t=teams.find(x=>L(x.name)==L(d.team)),id=o?o.id:uid('d'+i);if(o&&P.img['ph:'+o.id])keep['ph:'+id]=P.img['ph:'+o.id];const last=w.length>1?w.pop():w.pop();return{id,first:w.join(' '),last,team:t?t.id:''}});
  Object.keys(P.img).forEach(k=>{if(/^(tl|ph):/.test(k)&&!keep[k]&&k!='tl:main'){delete P.img[k];delete IMG[k]}});
  Object.keys(keep).forEach(k=>{P.img[k]=keep[k];imgFrom(k,keep[k]).then(redraw)});
@@ -368,6 +445,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.del){dropImg(d.del);save();render();redraw()}
  else if(d.reset){const keepSp=Z.sp;Z=Object.assign({},BASE,{tmc:{}});Z.grid=P.drivers.slice(0,10).map(x=>({d:x.id,pen:''}));Z.line=P.teams.slice(0,10).map(t=>{const ds=P.drivers.filter(x=>x.team==t.id);return{t:t.id,d1:(ds[0]||{}).id||'',d2:(ds[1]||{}).id||''}});Z.gn=Math.min(10,Math.max(2,Z.grid.length||10));Z.ln=Math.min(10,Math.max(5,Z.line.length||10));setType('pole');ensureRows();save();render();redraw()}
  else if(d.imp){importHub()}
+ else if(d.clrcol){const a=(Z.ad||{})[LK()+':'+SEL];if(a)delete a.col;save();render();redraw()}
+ else if(d.tcr!==undefined){const t=P.teams[+d.tcr];if(t){delete t.ac;delete t.pc;save();render();redraw()}}
+ else if(d.tpall!==undefined){const t=P.teams[+d.tpall];if(t){const c=t.pc||LU().pl;P.teams.forEach(x=>{x.pc=c});save();render();redraw()}}
+ else if(d.lureset){Z.lu={};save();render();redraw()}
+ else if(d.nu){const f=d.nu.split(':')[0],v=parseFloat(d.nu.split(':')[1]),a=AD(SEL);a[f]=f=='s'?Math.max(.1,+((a.s||1)+v).toFixed(2)):(a[f]||0)+v;flash(SEL);save();syncUI();redraw()}
  else if(d.addt){P.teams.push({id:uid('t'),name:'Tim baru',c:PAL[P.teams.length%PAL.length],ls:1});save();render()}
  else if(d.addd){P.drivers.push({id:uid('d'),first:'',last:'Pembalap baru',team:''});save();render()}
  else if(d.delt!==undefined){const t=P.teams[+d.delt];if(t&&confirm('Hapus tim '+t.name+'?')){dropImg('tl:'+t.id);P.teams.splice(+d.delt,1);P.drivers.forEach(x=>{if(x.team==t.id)x.team=''});Z.line.forEach(r=>{if(r.t==t.id)r.t=''});save();render();redraw()}}
@@ -378,18 +460,20 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.ln){Z.ln=+d.ln;save();render();redraw()}
  else if(d.addsp){const L=SPL(),n=L.length;L.push({id:uid('s'),x:200+(n%4)*230,y:H-90,h:90});save();render();redraw()}
  else if(d.delsp!==undefined){const L=SPL(),q=L[+d.delsp];if(q){dropImg('sp:'+q.id);L.splice(+d.delsp,1);save();render();redraw()}}
- else if(d.save){DRAG=null;draw();cv.toBlob(bl=>{const a=document.createElement('a'),f=d.save;a.href=URL.createObjectURL(bl);a.download='poster-'+Z.type+'-'+(Z.cn+1)+'.'+f;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2500)},d.save=='png'?'image/png':'image/jpeg',.95)}});
+ else if(d.save){DRAG=null;HLK=null;draw();cv.toBlob(bl=>{const a=document.createElement('a'),f=d.save;a.href=URL.createObjectURL(bl);a.download='poster-'+Z.type+'-'+(Z.cn+1)+'.'+f;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2500)},d.save=='png'?'image/png':'image/jpeg',.95)}});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(d.k&&t.tagName=='SELECT'&&t.value=='__up__'){FUPK=d.k;const o=[...t.options].find(x=>x.defaultSelected);t.value=o?o.value:t.options[0].value;fup.click();return}
  if(d.k){const k=d.k;Z[k]=t.type=='checkbox'?t.checked:t.type=='range'?parseFloat(t.value):t.value;if(k=='tmcMain'){Z.tmc.main=t.value}save();redraw()}
  else if(d.pp){sp2(P,d.pp,t.type=='range'?parseFloat(t.value):t.value);save();redraw()}
- else if(d.zp){sp2(Z,d.zp,parseFloat(t.value));save();redraw()}
+ else if(d.zp){sp2(Z,d.zp,parseFloat(t.value));const l=t.previousElementSibling,sp=l&&l.querySelector&&l.querySelector('.rv');if(sp)sp.textContent=t.value;if(tab==6&&d.zp.indexOf(':')>0)flash(SEL);save();redraw()}
+ else if(d.zs){sp2(Z,d.zs,t.value);if(tab==6&&d.zs.indexOf(':')>0)flash(SEL);save();redraw()}
+ else if(d.zc){sp2(Z,d.zc,t.checked);save();redraw()}
  else if(d.gpen!==undefined){Z.grid[+d.gpen].pen=t.value;save();redraw()}
  else if(d.tc){Z.tmc[d.tc]=t.value;save();redraw()}});
 const defer=()=>setTimeout(()=>{render();redraw()},0);
 /* upload a font: from the button, or from the last entry of a font list (then only that text uses it) */
-document.addEventListener('change',e=>{if(e.target.dataset.selel){SEL=e.target.value;render()}});
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.adrall&&Z.ad){const p=LK()+':';Object.keys(Z.ad).forEach(k=>{if(k.indexOf(p)==0&&/^(t[12]|cd|ph|dn|tl)/.test(k.slice(p.length)))delete Z.ad[k]});save();render();redraw()}});
+document.addEventListener('change',e=>{if(e.target.dataset.selel){SEL=e.target.value;render();flash(SEL)}else if(e.target.dataset.selct){CT=+e.target.value;render()}});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.adrall&&Z.ad){const p=LK()+':';Object.keys(Z.ad).forEach(k=>{if(k.indexOf(p)==0&&/^(t[12]|cd|ph|dn|tl|pf|nf|nl|G:)/.test(k.slice(p.length)))delete Z.ad[k]});save();render();redraw()}});
 let FUPK=null;const fup=document.createElement('input');fup.type='file';fup.hidden=true;document.body.appendChild(fup);
 fup.addEventListener('change',()=>{const f=fup.files&&fup.files[0],t=FUPK;fup.value='';FUPK=null;if(f)addFontFile(f,t)});
 function addFontFile(f,tgt){const nm=f.name.replace(/\.[^.]+$/,'').replace(/[^\w\- ]/g,'').trim()||'Font '+((P.fonts||[]).length+1),r=new FileReader();
@@ -402,6 +486,8 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(d.img&&t.files&&t.files[0]){const k=d.img;packImg(t.files[0],dsz(k)).then(u=>{if(!u)return;P.img[k]=u;return imgFrom(k,u)}).then(()=>{save();defer()})}
  else if(d.font&&t.files&&t.files[0]){const f=t.files[0];t.value='';addFontFile(f,null)}
  else if(d.k&&(d.r||d.bgsel)){const k=d.k;Z[k]=t.value;if(d.bgsel){const x=BGDEF[Z.bgk];Z.bg1=x[0];Z.bg2=x[1]}save();defer()}
+ else if(d.zs){sp2(Z,d.zs,t.value);save();redraw()}
+ else if(d.zc){sp2(Z,d.zc,t.checked);save();redraw()}
  else if(d.drv){pickDriver(t.value);save();defer()}
  else if(d.gd!==undefined){Z.grid[+d.gd].d=t.value;save();redraw()}
  else if(d.lt!==undefined){const r=Z.line[+d.lt];r.t=t.value;const ds=P.drivers.filter(x=>x.team==t.value);if(!r.d1&&ds[0])r.d1=ds[0].id;if(!r.d2&&ds[1])r.d2=ds[1].id;save();defer()}
