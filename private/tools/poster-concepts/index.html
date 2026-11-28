@@ -9,7 +9,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px system-ui,sans-serif;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #stage{position:sticky;top:0;z-index:5;background:#050506;padding:calc(8px + env(safe-area-inset-top)) 8px 8px;text-align:center;border-bottom:1px solid var(--ln)}
-canvas{height:38vh;width:auto;max-width:100%;aspect-ratio:4/5;border-radius:4px}
+canvas{height:36vh;width:auto;max-width:100%;aspect-ratio:4/5;border-radius:4px}
 #sv{display:flex;gap:8px;justify-content:center;margin-top:8px}
 #sv .btn{min-height:38px;padding:0 16px}
 nav{display:flex;gap:6px;padding:10px 10px 0;overflow-x:auto}
@@ -35,9 +35,18 @@ small{color:var(--mu);display:block;margin-top:4px}
 .rv{float:right;color:var(--tx);font-weight:700;font-size:13px}
 optgroup{background:#16191d;color:#eceef0}
 input[type=color].wide{width:100%}
+#hb{display:flex;gap:6px;justify-content:center;margin-top:6px}
+#hb .btn{min-height:36px;padding:0 6px;font-size:12px;flex:1;max-width:112px}
+#hb .btn[disabled]{opacity:.35}
+.btn.lk{background:#7a1020;border-color:#c8102e}
+.zrw{display:flex;gap:8px;align-items:center}.zrw input[type=range]{flex:1;min-width:0}
+input.nb{width:88px;flex:none;min-height:40px;background:#0c0d0f;color:var(--tx);border:1px solid var(--ln);border-radius:8px;text-align:center;font-size:15px}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(0,0,0,.85);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
 </style></head><body>
 <div id="stage"><canvas id="c" width="1080" height="1350"></canvas>
-<div id="sv"><button class="btn ac" data-save="jpg">Simpan JPG</button><button class="btn" data-save="png">Simpan PNG</button></div></div>
+<div id="sv"><button class="btn ac" data-save="jpg">Simpan JPG</button><button class="btn" data-save="png">Simpan PNG</button></div>
+<div id="hb"><button class="btn" id="bUndo" data-undo="1">↶ Urungkan</button><button class="btn" id="bRedo" data-redo="1">↷ Ulangi</button><button class="btn" id="bLock" data-lock="1">🔓 Geser aktif</button><button class="btn" id="bBelow" data-below="1">⤓ Bawahnya</button></div></div><div id="toast"></div>
 <nav id="tabs"></nav><div id="panels"></div>
 <script>
 const $=s=>document.querySelector(s),W=1080,H=1350,cv=$('#c'),cx=cv.getContext('2d');
@@ -62,7 +71,18 @@ try{const s=JSON.parse(localStorage.getItem('pc2')||'null');if(s)Z=Object.assign
 let P={teams:[],drivers:[],img:{},fonts:[]};
 const IDBP=new Promise(r=>{try{const q=indexedDB.open('poster-concepts',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
 let svT;const flushP=async()=>{const d=await IDBP;if(d)try{d.transaction('k','readwrite').objectStore('k').put({P,Z},'s')}catch(e){}};
-const save=()=>{try{localStorage.setItem('pc2',JSON.stringify(Z))}catch(e){}clearTimeout(svT);svT=setTimeout(flushP,500)};
+let HU=[],HR=[],HCur=null,HT=0,HLD=0,LOCK=false;try{LOCK=localStorage.getItem('pc2lock')=='1'}catch(e){}
+const sstate=()=>JSON.stringify({Z,T:P.teams.map(t=>({id:t.id,c:t.c,ac:t.ac,pc:t.pc,ls:t.ls,nb:t.nb}))});
+function hsave(){if(HLD||HCur==null)return;clearTimeout(HT);HT=setTimeout(hcommit,600)}
+function hcommit(){clearTimeout(HT);HT=0;if(HCur==null)return;const n=sstate();if(n!=HCur){HU.push(HCur);if(HU.length>40)HU.shift();HR=[];HCur=n;hpersist()}updBtns()}
+function hpersist(){try{localStorage.setItem('pc2h',JSON.stringify(HU))}catch(e){HU=HU.slice(-8);try{localStorage.setItem('pc2h',JSON.stringify(HU))}catch(e2){}}}
+function hload(str){const o=JSON.parse(str);HLD=1;Z=Object.assign({},BASE,o.Z);Z.tmc=Z.tmc||{};(o.T||[]).forEach(t=>{const c=P.teams.find(x=>x.id==t.id);if(c)['c','ac','pc','ls','nb'].forEach(f=>{if(t[f]===undefined)delete c[f];else c[f]=t[f]})});HCur=str;ensureRows();save();HLD=0;hpersist();updBtns();render();redraw()}
+function hgo(from,to){hcommit();if(!from.length){toast(from===HU?'Tidak ada yang bisa diurungkan':'Tidak ada yang bisa diulang');return}to.push(HCur);hload(from.pop());toast(from===HU?'Diurungkan':'Diulang')}
+function hinit(){clearTimeout(HT);HT=0;HCur=sstate();try{HU=JSON.parse(localStorage.getItem('pc2h')||'[]').filter(x=>typeof x=='string')}catch(e){HU=[]}try{localStorage.setItem('pc2open',HCur)}catch(e){}updBtns()}
+function restoreKey(k,nm){let s=null;try{s=localStorage.getItem(k)}catch(e){}if(!s){toast('Belum ada '+nm);return}hcommit();HU.push(HCur);HR=[];hload(s);toast('Kembali ke '+nm+' (bisa diurungkan)')}
+function updBtns(){const u=$('#bUndo'),r=$('#bRedo'),l=$('#bLock');if(u)u.disabled=!HU.length;if(r)r.disabled=!HR.length;if(l){l.textContent=LOCK?'🔒 Terkunci':'🔓 Geser aktif';l.classList.toggle('lk',LOCK)}}
+let toT=0;function toast(m){const t=$('#toast');if(!t)return;t.textContent=m;t.classList.add('on');clearTimeout(toT);toT=setTimeout(()=>t.classList.remove('on'),1700)}
+const save=()=>{try{localStorage.setItem('pc2',JSON.stringify(Z))}catch(e){}clearTimeout(svT);svT=setTimeout(flushP,500);hsave()};
 addEventListener('pagehide',()=>{clearTimeout(svT);flushP()});document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(svT);flushP()}});
 const loadP=async()=>{const d=await IDBP;return d?new Promise(r=>{const q=d.transaction('k').objectStore('k').get('s');q.onsuccess=()=>r(q.result);q.onerror=()=>r()}):0};
 const imgFrom=(k,u)=>new Promise(r=>{const im=new Image();im.onload=()=>{IMG[k]=im;r()};im.onerror=()=>r();im.src=u});
@@ -297,18 +317,31 @@ function winnerB(){
  T((Z.first||'').toUpperCase(),W-60,1060,{size:36,w:400,al:'right',ls:4,maxW:600,sh:['rgba(0,0,0,.65)',10]});
  const tl=curTl();if(tl){const b=adj('tm',W-250,1210,200,110);contain(tl,b[0],b[1],b[2],b[3]);HIT.push({k:'tm',b})}if(Z.series)T(Z.series,60,H-48,{size:36,fam:'D',w:700,it:1,maxW:500})}
 const TPL={pole:[poleA,poleB],fastest:[poleA,poleB],grid:[gridA,gridB],lineup:[lineup],winner:[winnerA,winnerB]};
-let DRAG=null,HLK=null,hlT=0,CT=0;const flash=k=>{HLK=k;clearTimeout(hlT);hlT=setTimeout(()=>{HLK=null;redraw()},1100)};const syncUI=()=>document.querySelectorAll('input[data-zp]').forEach(t=>{const v=gp(Z,t.dataset.zp);if(v!=null){t.value=v;const l=t.previousElementSibling,sp=l&&l.querySelector&&l.querySelector('.rv');if(sp)sp.textContent=v}});
+let DRAG=null,HLK=null,hlT=0,CT=0,LASTH=[],LHI=0,NST=4;const flash=k=>{HLK=k;clearTimeout(hlT);hlT=setTimeout(()=>{HLK=null;redraw()},1100)};const syncUI=sk=>document.querySelectorAll('input[data-zp]').forEach(t=>{if(t===sk||t===document.activeElement)return;const v=gp(Z,t.dataset.zp);if(v!=null)t.value=v});
 function draw(){HIT=[];cx.clearRect(0,0,W,H);cx.save();drawBG();const f=(TPL[Z.type]||TPL.pole)[Math.min(Z.cn,(TPL[Z.type]||[]).length-1)];try{f();drawSp()}catch(e){console.error(e)}
  const hk=DRAG?DRAG.k:HLK;if(hk){const hs=hk.indexOf('G:')==0?HIT.filter(x=>('G:'+GK(x.k))==hk):HIT.filter(x=>x.k==hk).slice(0,1);hs.forEach(h=>{cx.save();cx.setLineDash([14,10]);cx.lineWidth=4;cx.strokeStyle='#ffd400';cx.strokeRect(h.b[0]-4,h.b[1]-4,h.b[2]+8,h.b[3]+8);cx.restore()})}
  cx.restore()}
 /* drag any logo / sponsor directly on the poster */
 (()=>{const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
- cv.style.touchAction='none';
- cv.addEventListener('pointerdown',e=>{const[x,y]=pt(e);for(let i=HIT.length-1;i>=0;i--){const b=HIT[i].b;if(x>=b[0]&&x<=b[0]+b[2]&&y>=b[1]&&y<=b[1]+b[3]){DRAG={k:HIT[i].k,x,y};SEL=DRAG.k;try{cv.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault();draw();return}}});
- cv.addEventListener('pointermove',e=>{if(!DRAG)return;const[x,y]=pt(e),dx=x-DRAG.x,dy=y-DRAG.y;DRAG.x=x;DRAG.y=y;
-  if(DRAG.k.startsWith('sp:')){const q=SPL().find(z=>'sp:'+z.id==DRAG.k);if(q){q.x+=dx;q.y+=dy}}else{const a=AD(DRAG.k);a.x=(a.x||0)+dx;a.y=(a.y||0)+dy}
+ cv.style.touchAction='none';const PS=new Map();let PIN=null;
+ const spOf=k=>SPL().find(z=>'sp:'+z.id==k);
+ const scaleOf=k=>k.indexOf('sp:')==0?(spOf(k)||{h:1}).h:((Z.ad||{})[LK()+':'+k]||{}).s||1;
+ const setScale=(k,v)=>{if(k.indexOf('sp:')==0){const q=spOf(k);if(q)q.h=Math.max(10,Math.min(1500,Math.round(v)))}else AD(k).s=Math.max(.1,Math.min(8,+v.toFixed(3)))};
+ cv.addEventListener('pointerdown',e=>{const[x,y]=pt(e);PS.set(e.pointerId,[x,y]);try{cv.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault();
+  if(PS.size==2){const ok=!LOCK&&SEL&&SEL.indexOf('G:')!=0&&!/^cd/.test(SEL)&&HIT.some(h=>h.k==SEL);if(ok){const[a,b]=[...PS.values()];PIN={k:SEL,d0:Math.max(30,Math.hypot(a[0]-b[0],a[1]-b[1])),s0:scaleOf(SEL)}}DRAG=null;return}
+  const hs=[];for(let i=HIT.length-1;i>=0;i--){const b=HIT[i].b;if(x>=b[0]&&x<=b[0]+b[2]&&y>=b[1]&&y<=b[1]+b[3])hs.push(HIT[i].k)}
+  LASTH=hs;LHI=0;if(!hs.length)return;
+  SEL=hs[0];toast('Dipilih: '+nameOf(SEL)+(LOCK?' (terkunci)':''));
+  if(LOCK){flash(SEL);if(tab==6&&Z.type=='lineup')render();draw();return}
+  DRAG={k:SEL,x,y};draw()});
+ cv.addEventListener('pointermove',e=>{if(!PS.has(e.pointerId))return;const p=pt(e);PS.set(e.pointerId,p);
+  if(PIN&&PS.size>=2){const[a,b]=[...PS.values()];setScale(PIN.k,PIN.s0*Math.hypot(a[0]-b[0],a[1]-b[1])/PIN.d0);save();redraw();return}
+  if(!DRAG)return;const[x,y]=p,dx=x-DRAG.x,dy=y-DRAG.y;DRAG.x=x;DRAG.y=y;
+  if(DRAG.k.startsWith('sp:')){const q=spOf(DRAG.k);if(q){q.x+=dx;q.y+=dy}}else{const a=AD(DRAG.k);a.x=(a.x||0)+dx;a.y=(a.y||0)+dy}
   save();redraw()});
- const end=()=>{if(DRAG){const k=DRAG.k;DRAG=null;if(tab==6&&Z.type=='lineup')flash(k);redraw();if(tab==3||(tab==6&&Z.type=='lineup'))render()}};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end)})();
+ const end=()=>{if(DRAG){const k=DRAG.k;DRAG=null;if(tab==6&&Z.type=='lineup')flash(k);redraw();if(tab==3||(tab==6&&Z.type=='lineup'))render()}};
+ const up=e=>{PS.delete(e.pointerId);if(PS.size<2&&PIN){const k=PIN.k;PIN=null;flash(k);syncUI();redraw()}if(PS.size==0)end()};
+ cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up)})();
 
 const redraw=()=>{cancelAnimationFrame(rq);rq=requestAnimationFrame(draw)};
 /* ---------- UI ---------- */
@@ -321,7 +354,10 @@ const col=(k,l)=>`<label>${l}</label><input type="color" data-k="${k}" value="${
 const gp=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
 const sp2=(o,p,v)=>{const a=p.split('.'),l=a.pop();let c=o;a.forEach(k=>{c=c[k]==null?(c[k]={}):c[k]});c[l]=v};
 const pin=(p,l,ph)=>`<label>${l}</label><input type="text" data-pp="${p}" value="${esc(gp(P,p))}" placeholder="${esc(ph||'')}">`;
-const zr=(p,l,min,max,st,dv)=>{const v=gp(Z,p),vv=v==null?dv:v;return`<label>${l}<span class="rv">${vv}</span></label><input type="range" data-zp="${p}" min="${min}" max="${max}" step="${st}" value="${vv}">`};
+const zr=(p,l,min,max,st,dv)=>{const v=gp(Z,p),vv=v==null?dv:v;return`<label>${l}</label><div class="zrw"><input type="range" data-zp="${p}" min="${min}" max="${max}" step="${st}" value="${vv}"><input type="number" class="nb" data-zp="${p}" step="any" inputmode="decimal" value="${vv}"></div>`};
+const nudgeRow=(kind,key)=>{const nk=key?` data-nk="${key}"`:'';return`<div class="g3" style="margin-top:10px"><button class="btn" data-nu="x:-1"${nk}>◀</button><button class="btn" data-nu="y:-1"${nk}>▲</button><button class="btn" data-nu="x:1"${nk}>▶</button>${kind!='card'?`<button class="btn" data-nu="s:-.02"${nk}>Kecil −</button>`:'<span></span>'}<button class="btn" data-nu="y:1"${nk}>▼</button>${kind!='card'?`<button class="btn" data-nu="s:.02"${nk}>Besar +</button>`:'<span></span>'}</div><div class="g3" style="margin-top:6px">${[1,4,16].map(n=>`<button class="btn ${n==NST?'sel':''}" data-nst="${n}">Langkah ${n}</button>`).join('')}</div><small>Panah menggeser sesuai Langkah. Ubah ukuran: cubit dengan dua jari di poster, atau tombol Kecil / Besar.</small>`};
+const safeCard=()=>`<div class="card"><h3>Pulihkan &amp; cadangan</h3><small>Salah geser? Tekan <b>↶ Urungkan</b> di atas poster. Bisa berkali-kali dan tetap tersimpan walau halaman di-refresh.</small><div class="g2" style="margin-top:8px"><button class="btn" data-rstpos="1">Kembalikan semua posisi</button><button class="btn" data-ropen="1">Kembali ke kondisi saat dibuka</button><button class="btn" data-cpsave="1">Simpan titik aman</button><button class="btn" data-cprest="1">Kembali ke titik aman</button></div></div>`;
+const nameOf=k=>{if(Z.type=='lineup'){for(const g of lineEls())for(const o of g.o)if(o[0]==k)return g.g.split(' · ')[0]+' – '+o[1]}return k.indexOf('sp:')==0?'Logo sponsor':k=='lg'?'Logo liga':k};
 const prg=(p,l,min,max,st,dv)=>{const v=gp(P,p);return`<label>${l}</label><input type="range" data-pp="${p}" min="${min}" max="${max}" step="${st}" value="${v==null?dv:v}">`};
 const tOpts=()=>[['','— pilih tim —']].concat(P.teams.map(t=>[t.id,t.name]));
 const dOpts=()=>[['','— pilih pembalap —']].concat(P.drivers.map(d=>[d.id,dFull(d)+(d.team&&tmo(d.team)?' · '+tmo(d.team).name:'')]));
@@ -335,15 +371,15 @@ const drvPick=()=>`<div class="card"><h3>Pembalap utama</h3><small>Pilih dari da
 function panelData(){return`<div class="card"><h3>Data pembalap &amp; tim</h3><small>Isi sekali di sini, lalu dipakai di semua poster di alat ini.</small><button class="btn ac" data-imp="1" style="width:100%;margin-top:8px">Ambil driver &amp; tim dari fRacing Legends</button></div>
 <div class="card" data-flb><h3>Tim (${P.teams.length})</h3>${fltBox('pc:teams','Cari tim...')}${P.teams.map((t,i)=>`<div class="card" data-fi style="margin:8px 0 0"><div class="tc"><input type="color" data-pp="teams.${i}.c" value="${/^#[0-9a-f]{6}$/i.test(t.c||'')?t.c:'#444444'}"><b>${esc(t.name||'(tanpa nama)')}</b><button class="btn x" data-delt="${i}" style="min-height:36px">Hapus</button></div>${pin('teams.'+i+'.name','Nama tim')}${upP('tl:'+t.id,'Logo tim')}${prg('teams.'+i+'.ls','Ukuran logo',.4,2,.02,1)}<label><input type="checkbox" data-ppc="teams.${i}.nb" ${t.nb?'checked':''} style="width:auto;margin-right:8px">Tanpa kotak warna di belakang logo</label></div>`).join('')}<button class="btn" data-addt="1" style="width:100%;margin-top:10px">+ Tambah tim</button></div>
 <div class="card" data-flb><h3>Pembalap (${P.drivers.length})</h3>${fltBox('pc:drivers','Cari pembalap atau tim...')}${P.drivers.map((d,i)=>`<div class="card" data-fi style="margin:8px 0 0"><div class="tc"><b>${esc(dFull(d)||'(tanpa nama)')}</b><button class="btn x" data-deld="${i}" style="min-height:36px">Hapus</button></div>${pin('drivers.'+i+'.first','Nama depan')}${pin('drivers.'+i+'.last','Nama belakang')}<label>Tim</label><select data-pp="drivers.${i}.team" data-cb="1">${opts(tOpts(),d.team||'')}</select>${upP('ph:'+d.id,'Foto pembalap','PNG tanpa latar paling bagus.')}</div>`).join('')}<button class="btn" data-addd="1" style="width:100%;margin-top:10px">+ Tambah pembalap</button></div>`}
-function panelLogo(){const t=Z.type,c=Z.cn,K=LK();let h=`<div class="card"><h3>Logo liga / seri</h3>${upP('lg','Logo liga','PNG transparan paling bagus.')}${fi('series','Nama seri (jika tanpa logo)','F1 CHAMPIONS')}${IMG.lg?`<small>Geser langsung di poster dengan jari, atau pakai slider.</small>${zr('ad.'+K+':lg.s','Ukuran',.3,3,.02,1)}${zr('ad.'+K+':lg.x','Geser kiri / kanan',-600,600,2,0)}${zr('ad.'+K+':lg.y','Geser atas / bawah',-600,600,2,0)}<button class="btn" data-adr="lg" style="margin-top:8px">Kembalikan posisi</button>`:''}</div>`;
+function panelLogo(){const t=Z.type,c=Z.cn,K=LK();let h=`<div class="card"><h3>Logo liga / seri</h3>${upP('lg','Logo liga','PNG transparan paling bagus.')}${fi('series','Nama seri (jika tanpa logo)','F1 CHAMPIONS')}${IMG.lg?`<small>Geser langsung di poster dengan jari, atau pakai slider.</small>${zr('ad.'+K+':lg.s','Ukuran',.1,6,.02,1)}${zr('ad.'+K+':lg.x','Geser kiri / kanan',-1500,1500,1,0)}${zr('ad.'+K+':lg.y','Geser atas / bawah',-1500,1500,1,0)}${nudgeRow('logo','lg')}<button class="btn" data-adr="lg" style="margin-top:8px">Kembalikan posisi</button>`:''}</div>`;
  if(t=='pole'||t=='fastest'||t=='winner'){const d=drv(Z.drv),has=(t=='pole')||(t=='fastest')||(t=='winner'&&c==1);
-  h+=`<div class="card"><h3>Logo tim pembalap utama</h3>${d&&d.team&&IMG['tl:'+d.team]?`<small>Logo diambil dari tim pembalap ini (tab Data).</small>`:upP('tl:main','Logo tim (manual)','Atau pilih pembalap di tab Isi agar otomatis.')}${has?`${zr('ad.'+K+':tm.s','Ukuran',.3,3,.02,1)}${zr('ad.'+K+':tm.x','Geser kiri / kanan',-700,700,2,0)}${zr('ad.'+K+':tm.y','Geser atas / bawah',-700,700,2,0)}<button class="btn" data-adr="tm" style="margin-top:8px">Kembalikan posisi</button>`:'<small>Konsep ini tidak menampilkan logo tim.</small>'}${t=='pole'&&c==0?`<label><input type="checkbox" data-k="tlbox" ${Z.tlbox!==false?'checked':''} style="width:auto;margin-right:8px">Pakai kotak warna di belakang logo</label><small>Matikan agar logo menyatu dengan kotak hitam transparan.</small>${col2('Warna kotak logo',mainCol(),'tmcMain')}<button class="btn" data-tmcauto="1" style="margin-top:8px">Warna otomatis dari tim</button>`:''}</div>`}
- if(t=='grid'||t=='lineup')h+=`<div class="card"><h3>Logo tim</h3><small>Logo tiap tim diatur di tab Data (ukuran &amp; ada/tidaknya kotak warna).</small></div>`;
- const L=SPL();h+=`<div class="card"><h3>Logo sponsor (poster ini)</h3><small>Tambah sebanyak yang kamu mau. Geser langsung di poster, atau pakai slider.</small>${L.map((q,i)=>`<div class="card" style="margin:8px 0 0"><div class="tc"><b>Sponsor ${i+1}</b><button class="btn x" data-delsp="${i}" style="min-height:36px">Hapus</button></div>${upP('sp:'+q.id,'Gambar sponsor')}${zr('sp.'+K+'.'+i+'.h','Ukuran (tinggi)',20,500,2,90)}${zr('sp.'+K+'.'+i+'.x','Posisi kiri / kanan',0,W,2,540)}${zr('sp.'+K+'.'+i+'.y','Posisi atas / bawah',0,H,2,1280)}</div>`).join('')}<button class="btn" data-addsp="1" style="width:100%;margin-top:10px">+ Tambah logo sponsor</button></div>`;
+  h+=`<div class="card"><h3>Logo tim pembalap utama</h3>${d&&d.team&&IMG['tl:'+d.team]?`<small>Logo diambil dari tim pembalap ini (tab Data).</small>`:upP('tl:main','Logo tim (manual)','Atau pilih pembalap di tab Isi agar otomatis.')}${has?`${zr('ad.'+K+':tm.s','Ukuran',.1,6,.02,1)}${zr('ad.'+K+':tm.x','Geser kiri / kanan',-1500,1500,1,0)}${zr('ad.'+K+':tm.y','Geser atas / bawah',-1500,1500,1,0)}${nudgeRow('logo','tm')}<button class="btn" data-adr="tm" style="margin-top:8px">Kembalikan posisi</button>`:'<small>Konsep ini tidak menampilkan logo tim.</small>'}${t=='pole'&&c==0?`<label><input type="checkbox" data-k="tlbox" ${Z.tlbox!==false?'checked':''} style="width:auto;margin-right:8px">Pakai kotak warna di belakang logo</label><small>Matikan agar logo menyatu dengan kotak hitam transparan.</small>${col2('Warna kotak logo',mainCol(),'tmcMain')}<button class="btn" data-tmcauto="1" style="margin-top:8px">Warna otomatis dari tim</button>`:''}</div>`}
+ if(t=='grid'||t=='lineup')h+=`<div class="card"><h3>Logo tim</h3><small>Ukuran &amp; kotak warna logo tim ada di tab Data. Untuk Line-Up, geser atau ubah ukuran logo tim di tab Atur (pilih &quot;Logo / nama tim&quot;) atau langsung di poster.</small></div>`;
+ const L=SPL();h+=`<div class="card"><h3>Logo sponsor (poster ini)</h3><small>Tambah sebanyak yang kamu mau. Geser langsung di poster, atau pakai slider.</small>${L.map((q,i)=>`<div class="card" style="margin:8px 0 0"><div class="tc"><b>Sponsor ${i+1}</b><button class="btn x" data-delsp="${i}" style="min-height:36px">Hapus</button></div>${upP('sp:'+q.id,'Gambar sponsor')}${zr('sp.'+K+'.'+i+'.h','Ukuran (tinggi)',20,1500,1,90)}${zr('sp.'+K+'.'+i+'.x','Posisi kiri / kanan',-300,1400,1,540)}${zr('sp.'+K+'.'+i+'.y','Posisi atas / bawah',-300,1650,1,1280)}${nudgeRow('sp','sp:'+q.id)}</div>`).join('')}<button class="btn" data-addsp="1" style="width:100%;margin-top:10px">+ Tambah logo sponsor</button></div>`;
  return h}
 function panelJenis(){const t=Z.type;return`<div class="card"><h3>Jenis poster</h3><div class="g2">${TYPES.map(([k,n])=>`<button class="btn ${k==t?'sel':''}" data-type="${k}">${n}</button>`).join('')}</div></div>
 <div class="card"><h3>Konsep desain</h3><div class="g2">${CONC[t].map((n,i)=>`<button class="btn ${i==Z.cn?'sel':''}" data-cn="${i}">${i+1}. ${n}</button>`).join('')}</div><small>Setiap jenis punya konsep berbeda untuk tingkat kejuaraan yang berbeda.</small></div>
-<div class="card"><button class="btn x" data-reset="1" style="width:100%">Reset ke contoh awal</button></div>`}
+${safeCard()}<div class="card"><button class="btn x" data-reset="1" style="width:100%">Reset ke contoh awal</button></div>`}
 function panelIsi(){const t=Z.type,c=Z.cn;let h='';ensureRows();
  if(t=='pole'||t=='fastest'){h+=drvPick()+`<div class="card"><h3>Isi poster</h3>${fi('t1','Judul baris 1')}${fi('t2','Judul baris 2')}${fi('first','Nama depan')}${fi('last','Nama belakang')}${fi('value','Waktu / nilai','1:09.139')}${fi('gp','Nama GP / sirkuit')}${fi('round','Ronde','ROUND 13')}`;
   if(c==0)h+=fi('spon','Teks sponsor (atas panel)');else{h+=fi('sub','Teks kecil di atas bingkai');h+=fi('f1','Teks bawah kiri');h+=fi('f2','Teks bawah kanan')}h+='</div>';
@@ -357,11 +393,11 @@ function panelIsi(){const t=Z.type,c=Z.cn;let h='';ensureRows();
   <div class="card"><h3>Susunan tim</h3><small>Minimal 5, maksimal 10 tim. Desain menyesuaikan jumlah tim.</small><div class="g3" style="margin:8px 0">${[5,6,7,8,9,10].map(n=>`<button class="btn ${Z.ln==n?'sel':''}" data-ln="${n}">${n} tim</button>`).join('')}</div>${Z.line.slice(0,Z.ln).map((r,i)=>`<div class="card" style="margin:8px 0 0"><b>Tim ${i+1}</b><label>Tim</label><select data-lt="${i}" data-cb="1">${opts(tOpts(),r.t)}</select><label>Pembalap 1</label>${dsel('data-ld="'+i+'.d1"',r.d1)}<label>Pembalap 2</label>${dsel('data-ld="'+i+'.d2"',r.d2)}</div>`).join('')}</div><div class="card"><small>Foto pembalap, teks, warna kartu dan tata letak diatur di tab <b>Atur</b>.</small><button class="btn ac" data-tab="6" style="width:100%;margin-top:8px">Buka tab Atur</button></div>`}
  return h}
 let SEL='t1';
-const lineEls=()=>{const e=[{g:'Judul & logo liga',o:[['t1','Judul baris 1'],['t2','Judul baris 2'],['G:title','Semua judul'],['lg','Logo liga']]},
+const lineEls=()=>{const e=[{g:'Judul & logo liga',o:[['t1','Judul baris 1'],['t2','Judul baris 2'],['G:title','Semua judul'],['lg','Logo liga']]},...(SPL().length?[{g:'Logo sponsor',o:SPL().map((q,i)=>['sp:'+q.id,'Sponsor '+(i+1)])}]:[]),
  {g:'Semua kartu sekaligus',o:[['G:photo','Semua foto pembalap'],['G:first','Semua nama depan'],['G:last','Semua nama belakang'],['G:logo','Semua logo / nama tim'],['G:card','Semua kartu (geser)']]}];
  Z.line.slice(0,Z.ln).forEach((r,i)=>{const t=tmo(r.t);e.push({g:'Tim '+(i+1)+(t&&t.name?' · '+t.name:''),o:[['cd'+i,'Seluruh kartu (geser)'],['pf'+i+'0','Foto pembalap 1'],['pf'+i+'1','Foto pembalap 2'],['nf'+i+'0','Nama depan 1'],['nl'+i+'0','Nama belakang 1'],['nf'+i+'1','Nama depan 2'],['nl'+i+'1','Nama belakang 2'],['tl'+i,'Logo / nama tim']]})});return e};
 const tiOf=k=>{const m=/^(?:cd|tl)(\d)$/.exec(k)||/^(?:pf|nf|nl)(\d)\d$/.exec(k);return m?+m[1]:null};
-const selKind=k=>{if(k.indexOf('G:')==0){const g=k.slice(2);return g=='card'?'card':g=='photo'?'photo':g=='logo'?'logo':'text'}return/^cd/.test(k)?'card':/^pf/.test(k)?'photo':/^tl/.test(k)?'logo':k=='lg'?'lg':'text'};
+const selKind=k=>{if(k.indexOf('sp:')==0)return'sp';if(k.indexOf('G:')==0){const g=k.slice(2);return g=='card'?'card':g=='photo'?'photo':g=='logo'?'logo':'text'}return/^cd/.test(k)?'card':/^pf/.test(k)?'photo':/^tl/.test(k)?'logo':k=='lg'?'lg':'text'};
 const teamAcc=t=>t?(t.ac||(lum(tcol(t.id))>.82?'#111111':tcol(t.id))):'#111111';
 const defCol=k=>{const g=k.indexOf('G:')==0?k.slice(2):GK(k),ti=tiOf(k),tm=ti!=null&&Z.line[ti]?tmo(Z.line[ti].t):null;
  return hex(g=='title'?(k=='t1'?Z.ac:Z.tx):g=='first'?LU().fc:g=='last'?teamAcc(tm):'#ffffff')};
@@ -369,11 +405,11 @@ function panelAtur(){if(Z.type!='lineup')return'';ensureRows();const K=LK(),U=LU
  if(!els.some(g=>g.o.some(x=>x[0]==SEL)))SEL='t1';
  const kind=selKind(SEL),pre='ad.'+K+':'+SEL+'.',ti=tiOf(SEL),grp=SEL.indexOf('G:')==0;if(ti!=null&&ti<Z.ln)CT=ti;if(CT>=Z.ln)CT=0;
  const sv=(f,dv)=>{const v=gp(Z,pre+f);return v==null||v===''?dv:v},tdl=(grp?SEL.slice(2):GK(SEL))=='title'?3:0;
- let h=`<div class="card"><h3>Atur elemen</h3><small>Paling mudah: sentuh foto, nama atau logo langsung di poster, lalu geser dengan jari. Kotak kuning menandai elemen yang dipilih. Atau pilih dari daftar ini.</small><label>Elemen yang diatur</label><select data-selel="1">${els.map(g=>`<optgroup label="${esc(g.g)}">${opts(g.o,SEL)}</optgroup>`).join('')}</select>`;
+ let h=`<div class="card"><h3>Atur elemen</h3><small>Sentuh foto, nama atau logo di poster, lalu geser dengan satu jari. Cubit dengan dua jari untuk mengubah ukuran. Kotak kuning = elemen terpilih. Kalau elemen saling menimpa, tekan ⤓ Bawahnya di atas poster. Salah geser? Tekan ↶ Urungkan.</small><label>Elemen yang diatur</label><select data-selel="1">${els.map(g=>`<optgroup label="${esc(g.g)}">${opts(g.o,SEL)}</optgroup>`).join('')}</select>`;
  if(grp)h+='<small>Berlaku untuk SEMUA elemen sejenis. Pengaturan satu elemen tetap bisa menambah atau menimpanya.</small>';
- if(kind!='card')h+=zr(pre+'s',kind=='photo'?'Ukuran foto':kind=='text'?'Ukuran huruf':'Ukuran',.3,3,.02,1);
- h+=zr(pre+'x','Geser kiri / kanan',-700,700,1,0)+zr(pre+'y','Geser atas / bawah',-700,700,1,0)
-  +`<div class="g3" style="margin-top:10px"><button class="btn" data-nu="x:-1">◀</button><button class="btn" data-nu="y:-1">▲</button><button class="btn" data-nu="x:1">▶</button>${kind!='card'?'<button class="btn" data-nu="s:-.02">Kecil −</button>':'<span></span>'}<button class="btn" data-nu="y:1">▼</button>${kind!='card'?'<button class="btn" data-nu="s:.02">Besar +</button>':'<span></span>'}</div><small>Tombol panah menggeser 1 titik setiap disentuh (untuk geseran halus).</small>`;
+ if(kind=='sp'){const i=SPL().findIndex(z=>'sp:'+z.id==SEL),sq='sp.'+K+'.'+i+'.';h+=zr(sq+'h','Ukuran (tinggi)',20,1500,1,90)+zr(sq+'x','Posisi kiri / kanan',-300,1400,1,540)+zr(sq+'y','Posisi atas / bawah',-300,1650,1,1280)+nudgeRow('sp')}else{if(kind!='card')h+=zr(pre+'s',kind=='photo'?'Ukuran foto':kind=='text'?'Ukuran huruf':'Ukuran',.1,6,.02,1);
+ h+=zr(pre+'x','Geser kiri / kanan',-1500,1500,1,0)+zr(pre+'y','Geser atas / bawah',-1500,1500,1,0)
+  +nudgeRow(kind);
  if(kind=='photo')h+=zr(pre+'cb','Potong bawah foto (%)',0,90,1,0)+'<small>Membuang bagian bawah foto (misalnya badan atau kaki). Foto otomatis dibesarkan lagi supaya pas di kotaknya.</small>';
  if(kind=='text'||kind=='logo'){
   if(kind=='logo')h+='<small>Pengaturan huruf di bawah hanya dipakai kalau tim tidak punya logo (nama tim ditulis).</small>';
@@ -382,7 +418,7 @@ function panelAtur(){if(Z.type!='lineup')return'';ensureRows();const K=LK(),U=LU
    +`<label>Ketebalan huruf</label><select data-zs="${pre}w">${opts([['','Bawaan'],['400','Tipis'],['700','Tebal']],String(sv('w','')))}</select>`
    +`<label>Huruf besar / kecil</label><select data-zs="${pre}cs">${opts([['','Bawaan'],['n','Sesuai ketikan'],['u','HURUF BESAR'],['l','huruf kecil'],['c','Kapital Awal']],sv('cs',''))}</select>`
    +`<label>Font</label><select data-zs="${pre}ff">${opts([['','Bawaan']].concat(fontList().filter(x=>x[0]!='__up__')),sv('ff',''))}</select>`}
- h+=`<button class="btn" data-adr="${SEL}" style="margin-top:12px;width:100%">Kembalikan pengaturan elemen ini</button></div>`;
+ }h+=kind=='sp'?'</div>':`<button class="btn" data-adr="${SEL}" style="margin-top:12px;width:100%">Kembalikan pengaturan elemen ini</button></div>`;
  const r=Z.line[CT]||{},idx=P.teams.findIndex(x=>x.id==r.t),tm2=P.teams[idx];
  h+=`<div class="card"><h3>Warna kartu</h3><label>Kartu milik tim</label><select data-selct="1">${opts(Z.line.slice(0,Z.ln).map((x,i)=>{const t=tmo(x.t);return[String(i),'Tim '+(i+1)+(t?' · '+t.name:'')]}),String(CT))}</select>`;
  if(tm2){const c1=tcol(tm2.id);
@@ -397,7 +433,7 @@ function panelAtur(){if(Z.type!='lineup')return'';ensureRows();const K=LK(),U=LU
 <label><input type="checkbox" data-zc="lu.fit" ${U.fit!==false?'checked':''} style="width:auto;margin-right:8px">Rapatkan baris otomatis supaya semua kartu muat</label>
 <label><input type="checkbox" data-zc="lu.sh" ${U.sh!==false?'checked':''} style="width:auto;margin-right:8px">Bayangan di bawah kartu nama</label>
 <div class="g2" style="margin-top:10px"><button class="btn x" data-lureset="1">Kembalikan tata letak</button><button class="btn x" data-adrall="1">Kembalikan semua elemen</button></div></div>`;
- return h}
+ return safeCard()+h}
 function panelLatar(){const m=Z.bgm;return`<div class="card"><h3>Latar poster</h3><div class="g3"><button class="btn ${m=='preset'?'sel':''}" data-bgm="preset">Desain</button><button class="btn ${m=='custom'?'sel':''}" data-bgm="custom">Gambar sendiri</button><button class="btn ${m=='flat'?'sel':''}" data-bgm="flat">Satu warna</button></div></div>
 ${m=='preset'?`<div class="card"><h3>Desain latar</h3><label>Pilih desain</label><select data-k="bgk" data-bgsel="1">${opts(BGN,Z.bgk)}</select>${col('bg1','Warna utama')}${col('bg2','Warna aksen')}<button class="btn" data-bgdef="1" style="margin-top:10px;width:100%">Pakai warna bawaan desain ini</button></div>`:''}
 ${m=='flat'?`<div class="card"><h3>Warna latar</h3>${col('bg1','Warna')}</div>`:''}
@@ -449,7 +485,19 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.tcr!==undefined){const t=P.teams[+d.tcr];if(t){delete t.ac;delete t.pc;save();render();redraw()}}
  else if(d.tpall!==undefined){const t=P.teams[+d.tpall];if(t){const c=t.pc||LU().pl;P.teams.forEach(x=>{x.pc=c});save();render();redraw()}}
  else if(d.lureset){Z.lu={};save();render();redraw()}
- else if(d.nu){const f=d.nu.split(':')[0],v=parseFloat(d.nu.split(':')[1]),a=AD(SEL);a[f]=f=='s'?Math.max(.1,+((a.s||1)+v).toFixed(2)):(a[f]||0)+v;flash(SEL);save();syncUI();redraw()}
+ else if(d.nu){const f=d.nu.split(':')[0],v=parseFloat(d.nu.split(':')[1]),k=d.nk||SEL;
+  if(k.indexOf('sp:')==0){const q=SPL().find(z=>'sp:'+z.id==k);if(q){if(f=='s')q.h=Math.max(10,Math.round(q.h*(1+v*NST)));else q[f]+=v*NST}}
+  else{const a=AD(k);a[f]=f=='s'?Math.max(.1,+((a.s||1)+v*NST).toFixed(2)):(a[f]||0)+v*NST}
+  flash(k);save();syncUI();redraw()}
+ else if(d.nst){NST=+d.nst;document.querySelectorAll('[data-nst]').forEach(x=>x.classList.toggle('sel',+x.dataset.nst==NST))}
+ else if(d.undo){hgo(HU,HR)}
+ else if(d.redo){hgo(HR,HU)}
+ else if(d.lock){LOCK=!LOCK;try{localStorage.setItem('pc2lock',LOCK?'1':'0')}catch(e){}updBtns();toast(LOCK?'Dikunci: menyentuh poster hanya memilih, tidak menggeser':'Geser aktif: sentuh lalu geser elemen')}
+ else if(d.below){if(LASTH.length>1){LHI=(LHI+1)%LASTH.length;SEL=LASTH[LHI];flash(SEL);toast('Dipilih: '+nameOf(SEL));if(tab==6&&Z.type=='lineup')render()}else toast('Tidak ada elemen lain di titik sentuh terakhir')}
+ else if(d.rstpos){const pf=LK()+':';Object.keys(Z.ad||{}).forEach(k=>{if(k.indexOf(pf)==0)delete Z.ad[k]});SPL().forEach((q,i)=>{q.x=200+(i%4)*230;q.y=H-90;q.h=90});if(Z.lu)['cw','cg','rg','oy','rad','lt','bw'].forEach(k=>delete Z.lu[k]);Z.ps=1;Z.px=0;Z.py=0;save();render();redraw();toast('Semua posisi dikembalikan (bisa diurungkan)')}
+ else if(d.ropen){restoreKey('pc2open','kondisi saat dibuka')}
+ else if(d.cpsave){try{localStorage.setItem('pc2cp',sstate());toast('Titik aman disimpan')}catch(e){toast('Gagal menyimpan')}}
+ else if(d.cprest){restoreKey('pc2cp','titik aman')}
  else if(d.addt){P.teams.push({id:uid('t'),name:'Tim baru',c:PAL[P.teams.length%PAL.length],ls:1});save();render()}
  else if(d.addd){P.drivers.push({id:uid('d'),first:'',last:'Pembalap baru',team:''});save();render()}
  else if(d.delt!==undefined){const t=P.teams[+d.delt];if(t&&confirm('Hapus tim '+t.name+'?')){dropImg('tl:'+t.id);P.teams.splice(+d.delt,1);P.drivers.forEach(x=>{if(x.team==t.id)x.team=''});Z.line.forEach(r=>{if(r.t==t.id)r.t=''});save();render();redraw()}}
@@ -465,7 +513,7 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(d.k&&t.tagName=='SELECT'&&t.value=='__up__'){FUPK=d.k;const o=[...t.options].find(x=>x.defaultSelected);t.value=o?o.value:t.options[0].value;fup.click();return}
  if(d.k){const k=d.k;Z[k]=t.type=='checkbox'?t.checked:t.type=='range'?parseFloat(t.value):t.value;if(k=='tmcMain'){Z.tmc.main=t.value}save();redraw()}
  else if(d.pp){sp2(P,d.pp,t.type=='range'?parseFloat(t.value):t.value);save();redraw()}
- else if(d.zp){sp2(Z,d.zp,parseFloat(t.value));const l=t.previousElementSibling,sp=l&&l.querySelector&&l.querySelector('.rv');if(sp)sp.textContent=t.value;if(tab==6&&d.zp.indexOf(':')>0)flash(SEL);save();redraw()}
+ else if(d.zp){const n=parseFloat(t.value);if(isNaN(n))return;sp2(Z,d.zp,n);syncUI(t);if(tab==6&&d.zp.indexOf(':')>0)flash(SEL);save();redraw()}
  else if(d.zs){sp2(Z,d.zs,t.value);if(tab==6&&d.zs.indexOf(':')>0)flash(SEL);save();redraw()}
  else if(d.zc){sp2(Z,d.zc,t.checked);save();redraw()}
  else if(d.gpen!==undefined){Z.grid[+d.gpen].pen=t.value;save();redraw()}
@@ -503,5 +551,5 @@ Z.tmc=Z.tmc||{};
  await Promise.all(Object.entries(P.img).map(([k,u])=>imgFrom(k,u)));
  await Promise.all((P.fonts||[]).map(f=>loadUF(f).catch(()=>{})));
  if(!Z.grid){if(!P.drivers.length&&!P.teams.length)seedData();else{Z.grid=[];Z.line=[]}}
- ensureRows();render();draw();save()})();
+ ensureRows();render();draw();save();hinit()})();
 </script><script src="/owner/tools/combo.js"></script><script src="/owner/tools/prev.js"></script></body></html>
