@@ -6,7 +6,7 @@ const THKEY='frl-theme',getTheme=()=>{try{return localStorage.getItem(THKEY)==='
 function setTheme(t,sv){if(ADMIN)return;document.documentElement.dataset.theme=t;if(sv){try{localStorage.setItem(THKEY,t)}catch(e){}}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t=='light'?'#f3f4f7':'#0c0d12';document.querySelectorAll('.thb button').forEach(b=>b.classList.toggle('on',b.dataset.t==t))}
 setTheme(getTheme());
 const loc=()=>{try{localStorage.setItem('f1c-mm',JSON.stringify(S));localStorage.setItem('f1c-hub',JSON.stringify(hub()))}catch(e){}};
-const save=()=>{if(ADMIN)linkPd();loc();if(ADMIN&&SYNC=='cloud'){clearTimeout(pushT);pushT=setTimeout(doPush,300)}};
+const save=()=>{if(ADMIN){linkPd();nolGuests()}loc();if(ADMIN&&SYNC=='cloud'){clearTimeout(pushT);pushT=setTimeout(doPush,300)}};
 async function doPush(){try{const r=await fetch('/api/state',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({s:S,base:BASE})});
 if(r.status==401)return say('Session expired. Open the owner menu again and enter the code.');if(!r.ok)return say('Could not save to the shared database. Try again.');
 const j=await r.json();BASE=j.ts;if(j.merged){S=j.s;loc();if(typeof render=='function')render()}}catch(e){say('No connection. Changes are saved only in this browser for now.')}}
@@ -167,6 +167,11 @@ const rsvOn=e=>!e||e.rsv!==false,SLX=e=>rsvOn(e)?SL:SL.slice(0,2);
 const normNm=n=>String(n||'').replace(/\s+/g,' ').trim().toLowerCase();
 /* a driver a team entered by name (not licensed yet) is linked to the license as soon as one with the same name exists */
 function linkPd(){let c=0;S.tm.forEach(t=>{if(!t.pd)return;t.pd.forEach((p,i)=>{if(!p)return;const m=S.dr.filter(x=>!x.g&&normNm(x.name)==normNm(p.n));if(m.length!=1)return;const did=m[0].did;if(t.d.includes(did))return;if(i<2&&S.tm.some(o=>o!==t&&o.ev==t.ev&&o.d.slice(0,2).includes(did)))return;t.d[i]=did;t.num=t.num||{};if(p.num)t.num[did]=p.num;t.pd[i]=null;c++});if(!t.pd.some(Boolean))delete t.pd});return c}
+/* Non Official League: a driver a team entered by name before the event was an NOL event (still "license pending") becomes a guest driver, so every registered driver can be used in the results */
+function nolGuests(){let c=0;S.tm.forEach(t=>{const e=S.ev.find(x=>x.id==t.ev);if(!isNol(e)||!t.pd)return;
+t.pd.forEach((p,i)=>{if(!p||t.d[i])return;if(S.dr.some(x=>!x.g&&normNm(x.name)==normNm(p.n)))return;/* a licensed driver with this name exists: linkPd links it when possible */
+const g={did:newGid(),name:p.n,wa:p.wa||'',g:1,ev:t.ev};S.dr.push(g);t.d[i]=g.did;t.num=t.num||{};if(p.num)t.num[g.did]=p.num;t.pd[i]=null;c++});
+if(!t.pd.some(Boolean))delete t.pd});return c}
 function setPm(id,on){if(!!TF.pm[id]==on)return;TF.pm[id]=on;if(on){$('#'+id).value='';$('#q_'+id).value=''}else{$('#pn_'+id).value='';$('#pw_'+id).value='';$('#pb_'+id).innerHTML=''}pfAll()}
 const GST_HINT='Guest driver: no license needed. The driver can be used in race results and standings right away.';
 function pdIn(id){const m=S.dr.filter(d=>!d.g&&normNm(d.name)==normNm($('#pn_'+id).value)),b=$('#pb_'+id);b.innerHTML=m.length==1?'&#10003; This driver is already licensed (DID '+m[0].did+'). It will be used automatically.':m.length>1?'Several licensed drivers share this name. Pick the driver from the list.':(isNol(TF.e)?GST_HINT:'')}
