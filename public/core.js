@@ -22,7 +22,12 @@ const SC=[['r','Races','RACES'],['po','Pole','POLE'],['w','Wins','WINS'],['pd','
 const uid=()=>Math.random().toString(36).slice(2,8);
 const contrast=h=>{const n=parseInt((h||'#000').slice(1),16);return((n>>16)*.3+(n>>8&255)*.59+(n&255)*.11)>150?'#111':'#fff'};
 const dn=d=>(S.dr.find(x=>x.did==d)||{}).name||'';
-const nmLabel=d=>S.dr.filter(x=>x.name.toLowerCase()==d.name.toLowerCase()).length>1?d.name+' ('+d.did+')':d.name;
+/* Non Official League (NOL): an event flagged e.nol is a casual league. Its results never count toward the Legends Board.
+   Driver numbers can be switched off per event (e.nonum). A guest driver (g:1) is a driver a team of an NOL event entered by name only: no license, usable in results at once. */
+const isNol=e=>!!(e&&e.nol),numOn=e=>!e||e.nonum!==true,isGuest=d=>!!(S.dr.find(x=>x.did==d)||{}).g,didTag=d=>isGuest(d)?'':' ('+d+')';
+const NOLC='#d08a3c',evTier=e=>isNol(e)?'NON OFFICIAL':clsOf(e),evTierCol=e=>isNol(e)?NOLC:tierCol(clsOf(e));
+const newGid=()=>{let g;do{g='g'+uid()}while(S.dr.some(x=>x.did==g));return g};
+const nmLabel=d=>d.g?d.name:S.dr.filter(x=>!x.g&&x.name.toLowerCase()==d.name.toLowerCase()).length>1?d.name+' ('+d.did+')':d.name;
 const sn=n=>{const p=(n||'').split(' ');return p.length>1?p[0]+' '+p[p.length-1][0]+'.':n};
 const fcode=c=>{c=String(c||'').trim();const m=[...c].map(ch=>ch.codePointAt(0)).filter(x=>x>=127462&&x<=127487);return m.length==2?m.map(x=>String.fromCharCode(x-127397)).join('').toLowerCase():c.toLowerCase()};
 /* flat flag image, scaled to the country's own width:height ratio and fitted inside a mw x mh box */
@@ -145,9 +150,9 @@ const CAT=['Open Wheel','GT Racing','Prototype Racing','Touring Car Racing','Cup
 const CATOLD={F1:'Open Wheel',F3:'Open Wheel',GT3:'GT Racing',GT4:'GT Racing','MX-5':'Cup Racing',GR86:'Cup Racing'},catOf=e=>CAT.includes(e.cat)?e.cat:(CATOLD[e.cat]||CAT[0]);
 const catM=e=>{const c=clsOf(e),o=Object.keys(CLOLD).find(k=>CLOLD[k]==c),m=S.cm||{};let v=parseFloat(m[c]);if(!(v>=0))v=parseFloat(m[o]);return v>=0?v:1};
 const LCL=[['Rookie'],['Contender'],['Premier'],['Elite'],['Masters'],['Legends']],LCD={Contender:100,Premier:200,Elite:250,Masters:300,Legends:450},LCO={Contender:'D',Premier:'C',Elite:'B',Masters:'A',Legends:'Pro'},ltOf=n=>{const l=S.lt||{};let v=parseFloat(l[n]);if(!(v>0))v=parseFloat(l[LCO[n]]);return v>0?v:LCD[n]},lcOf=lp=>{let c='Rookie';LCL.slice(1).forEach(([n])=>{if(lp>=ltOf(n))c=n});return c};
-function lpBoard(){const d={};S.ev.forEach(e=>{const m=catM(e);dItems(e).forEach(x=>{const a=d[x.k]=d[x.k]||{k:x.k,n:x.n,t:'-',c:x.c,c2:x.c2,tx:x.tx,tt:x.tt,v:Z(),lpm:0};addAll(a.v,x.v);a.lpm+=(x.v.pd*10+x.v.w*20)*m;if(x.t!='-'){a.t=x.t;a.c=x.c;a.c2=x.c2;a.tx=x.tx;a.tt=x.tt}})});
+function lpBoard(){const d={};S.ev.forEach(e=>{if(isNol(e))return;const m=catM(e);dItems(e).forEach(x=>{const a=d[x.k]=d[x.k]||{k:x.k,n:x.n,t:'-',c:x.c,c2:x.c2,tx:x.tx,tt:x.tt,v:Z(),lpm:0};addAll(a.v,x.v);a.lpm+=(x.v.pd*10+x.v.w*20)*m;if(x.t!='-'){a.t=x.t;a.c=x.c;a.c2=x.c2;a.tx=x.tx;a.tt=x.tt}})});
 return Object.values(d).map(a=>(a.lp=Math.round(a.lpm*10)/10,a.cls=lcOf(a.lp),a.wr=a.v.r>0?Math.round(a.v.w/a.v.r*10000)/100:0,a)).sort((a,b)=>b.lp-a.lp||b.v.w-a.v.w||b.v.pd-a.v.pd||a.n.localeCompare(b.n))}
-function board(){const d={},t={};S.ev.forEach(e=>{dItems(e).forEach(x=>{const a=d[x.k]=d[x.k]||{n:x.n,t:'-',c:x.c,c2:x.c2,tx:x.tx,tt:x.tt,v:Z(),ev:0};addAll(a.v,x.v);a.ev++;if(x.t!='-'){a.t=x.t;a.c=x.c;a.c2=x.c2;a.tx=x.tx;a.tt=x.tt}});
+function board(){const d={},t={};S.ev.forEach(e=>{if(isNol(e))return;dItems(e).forEach(x=>{const a=d[x.k]=d[x.k]||{n:x.n,t:'-',c:x.c,c2:x.c2,tx:x.tx,tt:x.tt,v:Z(),ev:0};addAll(a.v,x.v);a.ev++;if(x.t!='-'){a.t=x.t;a.c=x.c;a.c2=x.c2;a.tx=x.tx;a.tt=x.tt}});
 tItems(e).forEach(x=>{const k=x.n.toLowerCase(),a=t[k]=t[k]||{n:x.n,t:'',c:x.c,c2:x.c2,tx:x.tx,v:Z()};addAll(a.v,x.v);a.c=x.c;a.c2=x.c2;a.tx=x.tx})});return{d:Object.values(d),t:Object.values(t)}}
 function hub(){const B=board(),by=(a,b)=>b.v.p-a.v.p;return{t:Date.now(),teams:B.t.sort(by).map(x=>({name:x.n,col:x.c,col2:x.c2,pts:x.v.p})),drivers:B.d.sort(by).map(x=>({name:x.n,team:x.t,col:x.c,col2:x.c2,pts:x.v.p}))}}
 function chkLic(n,d,w){n=n.trim().replace(/\s+/g,' ');d=d.trim();const k=n.split(' ').length,wa=normWA(w);
@@ -161,44 +166,54 @@ let TF=null;
 const rsvOn=e=>!e||e.rsv!==false,SLX=e=>rsvOn(e)?SL:SL.slice(0,2);
 const normNm=n=>String(n||'').replace(/\s+/g,' ').trim().toLowerCase();
 /* a driver a team entered by name (not licensed yet) is linked to the license as soon as one with the same name exists */
-function linkPd(){let c=0;S.tm.forEach(t=>{if(!t.pd)return;t.pd.forEach((p,i)=>{if(!p)return;const m=S.dr.filter(x=>normNm(x.name)==normNm(p.n));if(m.length!=1)return;const did=m[0].did;if(t.d.includes(did))return;if(i<2&&S.tm.some(o=>o!==t&&o.ev==t.ev&&o.d.slice(0,2).includes(did)))return;t.d[i]=did;t.num=t.num||{};if(p.num)t.num[did]=p.num;t.pd[i]=null;c++});if(!t.pd.some(Boolean))delete t.pd});return c}
+function linkPd(){let c=0;S.tm.forEach(t=>{if(!t.pd)return;t.pd.forEach((p,i)=>{if(!p)return;const m=S.dr.filter(x=>!x.g&&normNm(x.name)==normNm(p.n));if(m.length!=1)return;const did=m[0].did;if(t.d.includes(did))return;if(i<2&&S.tm.some(o=>o!==t&&o.ev==t.ev&&o.d.slice(0,2).includes(did)))return;t.d[i]=did;t.num=t.num||{};if(p.num)t.num[did]=p.num;t.pd[i]=null;c++});if(!t.pd.some(Boolean))delete t.pd});return c}
 function setPm(id,on){if(!!TF.pm[id]==on)return;TF.pm[id]=on;if(on){$('#'+id).value='';$('#q_'+id).value=''}else{$('#pn_'+id).value='';$('#pw_'+id).value='';$('#pb_'+id).innerHTML=''}pfAll()}
-function pdIn(id){const m=S.dr.filter(d=>normNm(d.name)==normNm($('#pn_'+id).value)),b=$('#pb_'+id);b.innerHTML=m.length==1?'&#10003; This driver is already licensed (DID '+m[0].did+'). It will be used automatically.':m.length>1?'Several licensed drivers share this name. Pick the driver from the list.':''}
-function pdAuto(id){const m=S.dr.filter(d=>normNm(d.name)==normNm($('#pn_'+id).value));if(m.length!=1)return;const did=m[0].did;if(![...$('#'+id).options].some(o=>o.value==did)){$('#pb_'+id).innerHTML='This licensed driver is not available here (already used in this form or as a regular driver in another team).';return}TF.pm[id]=false;$('#pn_'+id).value='';$('#pw_'+id).value='';pickD(id,did)}
-function teamForm(e,t){TF={e,t:t||null,prev:{},dflt:{},pm:{},sl:SLX(e)};const x=t||{},V=k=>esc(x[k]||'');
-return`<div class=f><label>Team name</label><input id=tn value="${V('name')}">${e.soc?`<label>Team social account</label><input id=ts value="${V('soc')}">`:''}<label>Team Principal name</label><input id=tp value="${V('tp')}"><label>Team Principal WhatsApp</label><input id=tpw inputmode=tel placeholder="0812-3456-7890" value="${V('tpw')}"><label>Team Owner name</label><input id=ow value="${V('ow')}"><label>Team Owner WhatsApp</label><input id=oww inputmode=tel placeholder="0812-3456-7890" value="${V('oww')}">${colorField('tcl','Main Color',x.col||'#e10600')}${colorField('tcl2','Second Color',x.col2||'#ffffff')}${ADMIN?colorField('ttx','Team & driver text color',x.tx||x.col||'#e10600'):''}${TF.sl.map(([id,l])=>`<label>${l}${id[0]=='r'?' (optional)':''}</label><div class=pk id=sl_${id}><div class=seg><button type=button data-m=lic onclick="setPm('${id}',false)">Registered Driver</button><button type=button data-m=new onclick="setPm('${id}',true)">Not Registered Driver</button></div><div id=ls_${id} class=pk><input id=q_${id} placeholder="Search Name or DID" oninput=pfAll()><div class=sg id=sg_${id}></div><select id=${id} onchange=pfAll()></select><div class="m dlb" id=lb_${id}></div></div><div id=pdw_${id} class=pk hidden><input id=pn_${id} placeholder="Driver Name (2 to 3 words)" autocomplete=off oninput="pdIn('${id}')" onchange="pdAuto('${id}')"><input id=pw_${id} inputmode=tel placeholder="WhatsApp Number, e.g. 0812-3456-7890"><div class="m dlb" id=pb_${id}>Not registered yet. The driver is linked automatically when a license with this exact name is registered.</div></div><input id=n_${id} inputmode=numeric maxlength=2 placeholder="Car Number (1-99)"></div>`).join('')}</div>`}
+const GST_HINT='Guest driver: no license needed. The driver can be used in race results and standings right away.';
+function pdIn(id){const m=S.dr.filter(d=>!d.g&&normNm(d.name)==normNm($('#pn_'+id).value)),b=$('#pb_'+id);b.innerHTML=m.length==1?'&#10003; This driver is already licensed (DID '+m[0].did+'). It will be used automatically.':m.length>1?'Several licensed drivers share this name. Pick the driver from the list.':(isNol(TF.e)?GST_HINT:'')}
+function pdAuto(id){const m=S.dr.filter(d=>!d.g&&normNm(d.name)==normNm($('#pn_'+id).value));if(m.length!=1)return;const did=m[0].did;if(![...$('#'+id).options].some(o=>o.value==did)){$('#pb_'+id).innerHTML='This licensed driver is not available here (already used in this form or as a regular driver in another team).';return}TF.pm[id]=false;$('#pn_'+id).value='';$('#pw_'+id).value='';pickD(id,did)}
+function teamForm(e,t){TF={e,t:t||null,prev:{},dflt:{},pm:{},gd:{},sl:SLX(e)};const x=t||{},V=k=>esc(x[k]||'');
+return`<div class=f><label>Team name</label><input id=tn value="${V('name')}">${e.soc?`<label>Team social account</label><input id=ts value="${V('soc')}">`:''}<label>Team Principal name</label><input id=tp value="${V('tp')}"><label>Team Principal WhatsApp</label><input id=tpw inputmode=tel placeholder="0812-3456-7890" value="${V('tpw')}"><label>Team Owner name</label><input id=ow value="${V('ow')}"><label>Team Owner WhatsApp</label><input id=oww inputmode=tel placeholder="0812-3456-7890" value="${V('oww')}">${colorField('tcl','Main Color',x.col||'#e10600')}${colorField('tcl2','Second Color',x.col2||'#ffffff')}${ADMIN?colorField('ttx','Team & driver text color',x.tx||x.col||'#e10600'):''}${TF.sl.map(([id,l])=>`<label>${l}${id[0]=='r'?' (optional)':''}</label><div class=pk id=sl_${id}><div class=seg><button type=button data-m=lic onclick="setPm('${id}',false)">Registered Driver</button><button type=button data-m=new onclick="setPm('${id}',true)">${isNol(e)?'Guest Driver':'Not Registered Driver'}</button></div><div id=ls_${id} class=pk><input id=q_${id} placeholder="Search Name or DID" oninput=pfAll()><div class=sg id=sg_${id}></div><select id=${id} onchange=pfAll()></select><div class="m dlb" id=lb_${id}></div></div><div id=pdw_${id} class=pk hidden><input id=pn_${id} placeholder="Driver Name (2 to 3 words)" autocomplete=off oninput="pdIn('${id}')" onchange="pdAuto('${id}')"><input id=pw_${id} inputmode=tel placeholder="${isNol(e)?'WhatsApp Number (optional)':'WhatsApp Number, e.g. 0812-3456-7890'}"><div class="m dlb" id=pb_${id}>${isNol(e)?GST_HINT:'Not registered yet. The driver is linked automatically when a license with this exact name is registered.'}</div></div><input id=n_${id} inputmode=numeric maxlength=2 placeholder="Car Number (1-99)"${numOn(e)?'':' hidden'}></div>`).join('')}</div>`}
 function pickD(id,did){$('#'+id).value=did;$('#q_'+id).value='';pfAll()}
-function pfAll(init){const e=TF.e,cur={};TF.sl.forEach(([id],i)=>{const s=$('#'+id);cur[id]=init?((TF.t&&TF.t.d[i])||''):(s?s.value:'');if(init&&TF.t&&TF.t.pd&&TF.t.pd[i]){const p=TF.t.pd[i];TF.pm[id]=true;$('#pn_'+id).value=p.n||'';$('#pw_'+id).value=p.wa||''}});
+function pfAll(init){const e=TF.e,cur={};TF.sl.forEach(([id],i)=>{const s=$('#'+id);cur[id]=init?((TF.t&&TF.t.d[i])||''):(s?s.value:'');if(init&&TF.t&&TF.t.pd&&TF.t.pd[i]){const p=TF.t.pd[i];TF.pm[id]=true;$('#pn_'+id).value=p.n||'';$('#pw_'+id).value=p.wa||''}
+if(init&&cur[id]&&isGuest(cur[id])){const g=S.dr.find(x=>x.did==cur[id]);TF.pm[id]=true;TF.gd[id]=g.did;$('#pn_'+id).value=g.name||'';$('#pw_'+id).value=g.wa||'';cur[id]=''}});
 const taken=new Set(S.tm.filter(t=>t.ev==e.id&&(!TF.t||t.id!=TF.t.id)).flatMap(t=>t.d.slice(0,2)));
 TF.sl.forEach(([id],ix)=>{const q=($('#q_'+id).value||'').trim().toLowerCase(),used=new Set(TF.sl.filter(([k])=>k!=id).map(([k])=>cur[k]).filter(Boolean));
-const L=S.dr.filter(d=>d.did==cur[id]||(!taken.has(d.did)&&!used.has(d.did)&&(!q||d.name.toLowerCase().includes(q)||d.did.includes(q))));
+const L=S.dr.filter(d=>d.did==cur[id]||(!d.g&&!taken.has(d.did)&&!used.has(d.did)&&(!q||d.name.toLowerCase().includes(q)||d.did.includes(q))));
 if(!cur[id]&&/^\d{4}$/.test(q)&&L.length==1)cur[id]=L[0].did;
 $('#'+id).innerHTML=opt([['','Select driver']].concat(L.map(d=>[d.did,nmLabel(d)])),cur[id]);
 const sg=$('#sg_'+id);if(sg)sg.innerHTML=(q&&!cur[id])?(L.length?L.slice(0,6).map(d=>`<button type=button class=sgb onclick="pickD('${id}','${d.did}')">${esc(nmLabel(d))}${ADMIN?' <span class=m>'+d.did+'</span>':''}</button>`).join(''):'<span class=m>No driver found</span>'):'';
-const n=$('#n_'+id),pm=!!TF.pm[id];if(TF.prev[id]!==cur[id]){if(init)n.value=(cur[id]&&TF.t&&TF.t.num&&TF.t.num[cur[id]])||'';TF.prev[id]=cur[id]}if(init&&pm&&TF.t&&TF.t.pd&&TF.t.pd[ix])n.value=TF.t.pd[ix].num||'';$('#ls_'+id).hidden=pm;$('#pdw_'+id).hidden=!pm;document.querySelectorAll('#sl_'+id+' .seg button').forEach(b=>b.classList.toggle('on',(b.dataset.m=='new')==pm));$('#lb_'+id).innerHTML=cur[id]&&!pm?'&#10003; Licensed driver &middot; DID '+cur[id]:''})}
+const n=$('#n_'+id),pm=!!TF.pm[id];if(TF.prev[id]!==cur[id]){if(init)n.value=(cur[id]&&TF.t&&TF.t.num&&TF.t.num[cur[id]])||'';TF.prev[id]=cur[id]}if(init&&pm&&TF.t&&TF.t.pd&&TF.t.pd[ix])n.value=TF.t.pd[ix].num||'';if(init&&pm&&TF.gd[id]&&TF.t&&TF.t.num)n.value=TF.t.num[TF.gd[id]]||'';$('#ls_'+id).hidden=pm;$('#pdw_'+id).hidden=!pm;document.querySelectorAll('#sl_'+id+' .seg button').forEach(b=>b.classList.toggle('on',(b.dataset.m=='new')==pm));$('#lb_'+id).innerHTML=cur[id]&&!pm?'&#10003; Licensed driver &middot; DID '+cur[id]:''})}
 function saveTeam(admin){const e=TF.e,old=TF.t,v=i=>($('#'+i)||{value:''}).value.trim(),d=SL.map(([id],i)=>$('#'+id)?$('#'+id).value:((old&&old.d[i])||'')),num={},er=m=>{say(m);return false};
 if(!v('tn')||!v('tp')||!v('ow'))return er('Fill in team name, Team Principal and Team Owner.');
 const w1=normWA(v('tpw')),w2=normWA(v('oww'));if(!w1||!w2)return er('Enter valid WhatsApp numbers for Team Principal and Team Owner.');
 const c1=colorVal('tcl'),c2=colorVal('tcl2');if(!c1||!c2)return er('Enter valid hex colors, e.g. #E10600.');
 let tx='';if(admin){tx=colorVal('ttx');if(!tx)return er('Enter a valid team text color, e.g. #FFFFFF.');if(tx===c1)tx=''}
 const others=S.tm.filter(t=>t.ev==e.id&&(!old||t.id!=old.id)),pd=SL.map(([id],i)=>(!$('#'+id)&&old&&old.pd&&old.pd[i])||null);
+const gNew=[],gUp=[],gNames=[],mkG=isNol(e)&&(admin||SYNC!='cloud');
 for(const [id,l] of TF.sl){const i=SL.findIndex(z=>z[0]==id);if(!TF.pm[id])continue;const n=$('#pn_'+id).value.trim().replace(/\s+/g,' ');if(!n)continue;
-const w=normWA($('#pw_'+id).value),k=n.split(' ').length;if(k<2||k>3)return er(l+': driver name must be 2 to 3 words.');if(!w)return er(l+': enter a valid WhatsApp number for the driver.');
-const m=S.dr.filter(x=>normNm(x.name)==normNm(n));if(m.length>1)return er(l+': several licensed drivers share this name. Pick the driver from the list instead.');
-if(m.length==1)d[i]=m[0].did;else pd[i]={n,wa:w}}
+const rw=$('#pw_'+id).value.trim(),w=normWA(rw),k=n.split(' ').length,nl=isNol(e);if(k<2||k>3)return er(l+': driver name must be 2 to 3 words.');if(!w&&(!nl||rw))return er(l+': enter a valid WhatsApp number for the driver'+(nl?' or leave it empty.':'.'));
+const m=S.dr.filter(x=>!x.g&&normNm(x.name)==normNm(n));if(m.length>1)return er(l+': several licensed drivers share this name. Pick the driver from the list instead.');
+const gOld=nl&&old?S.dr.find(x=>x.g&&x.did==old.d[i]):null;
+if(gOld){d[i]=gOld.did;gUp.push([gOld,n,w]);gNames.push([i,normNm(n)])}
+else if(m.length==1)d[i]=m[0].did;
+else if(nl){gNames.push([i,normNm(n)]);if(mkG){const g={did:newGid(),name:n,wa:w,g:1,ev:e.id};while(gNew.some(z=>z.did==g.did))g.did=newGid();gNew.push(g);d[i]=g.did}else pd[i]={n,wa:w}}
+else pd[i]={n,wa:w}}
 if(!(d[0]||pd[0])||!(d[1]||pd[1]))return er('Driver 1 and Driver 2 are required.');
 const f=d.filter(Boolean);if(new Set(f).size<f.length)return er('A driver cannot be selected twice.');
-const pn=pd.filter(Boolean).map(p=>normNm(p.n));if(new Set(pn).size<pn.length)return er('A driver cannot be entered twice.');
+const pn=pd.filter(Boolean).map(p=>normNm(p.n)).concat(gNames.map(x=>x[1]));if(new Set(pn).size<pn.length)return er('A driver cannot be entered twice.');
 if(f.some(x=>others.some(t=>t.d.slice(0,2).includes(x))))return er('Some drivers are already a regular driver in another team.');
 if(pd.slice(0,2).some(p=>p&&others.some(t=>(t.pd||[]).slice(0,2).some(q=>q&&normNm(q.n)==normNm(p.n)))))return er('A driver you entered is already a regular driver in another team.');
+if(gNames.some(([i,gn])=>i<2&&others.some(t=>t.d.slice(0,2).some(x=>isGuest(x)&&normNm(dn(x))==gn))))return er('A driver you entered is already a regular driver in another team.');
 if(others.some(t=>t.name.toLowerCase()==v('tn').toLowerCase()))return er('Team name is already taken.');
 const usedBy=(dd)=>new Set(others.flatMap(t=>[...Object.entries(t.num||{}).filter(([k])=>k!=dd).map(([k,v])=>v),...(t.pd||[]).filter(Boolean).map(p=>p.num).filter(Boolean)]));const mine=new Set();
-for(const [id,l] of TF.sl){const i=SL.findIndex(z=>z[0]==id),dd=d[i],val=$('#n_'+id).value.trim();if(!dd&&!pd[i])continue;
+if(numOn(e))for(const [id,l] of TF.sl){const i=SL.findIndex(z=>z[0]==id),dd=d[i],val=$('#n_'+id).value.trim();if(!dd&&!pd[i])continue;
 if(!/^\d{1,2}$/.test(val)||+val<1)return er('Car Number (1-99) is required for '+l+'.');if(usedBy(dd).has(String(+val))||mine.has(String(+val)))return er('Car Number '+(+val)+' is already taken.');mine.add(String(+val));if(dd)num[dd]=String(+val);else pd[i].num=String(+val)}
+else if(old&&old.num)d.forEach(x=>{if(x&&old.num[x])num[x]=old.num[x]});
 SL.forEach(([id],i)=>{if(!$('#'+id)&&d[i]&&old&&old.num&&old.num[d[i]])num[d[i]]=old.num[d[i]]});
 if(!admin){if(!isOpen(e))return er('Registration is closed.');if(!old&&isFull(e))return er('Team slots are full.')}
 const o={id:old?old.id:uid(),ev:e.id,name:v('tn'),soc:v('ts'),tp:v('tp'),tpw:w1,ow:v('ow'),oww:w2,col:c1,col2:c2,d,num,pd:pd.some(Boolean)?pd:undefined};if(admin){o.tx=tx;delete o.dtx;if(old)delete old.dtx}
 if(!admin&&!old&&SYNC=='cloud')return sendReg('team',o).then(async m=>{await load();if(m){say(m);return false}return true});
+gNew.forEach(g=>S.dr.push(g));gUp.forEach(([g,n,w])=>{g.name=n;g.wa=w});
 if(old){if(admin){const lv=old.d.filter(x=>x&&!d.includes(x));if(lv.length)freezeTm(e,old.id,lv)}Object.assign(old,o)}else S.tm.push(o);save();return true}
 
 /* tyre stock: 1 tyre per calendar race, set separately for Qualifying (q) and Race (r) */

@@ -13,7 +13,7 @@ function upBody(e,t,set,dids){const tu=t.up,w=upW(t),u=e.up,buy=!!w.pk&&!upPkOk(
  const roles=['Main driver 1','Main driver 2','Reserve driver 1','Reserve driver 2'];
  return`${upPrices(e)}<div id=uwl_${t.id}>${upWal(t,e)}</div>
 <div class=ues><h4>${esc(set.n)}</h4>${upGrp(e,t,set,dids,'e','Engine')}${upTb(e)?upGrp(e,t,set,dids,'t','Turbo'+(set.tn?' &middot; '+esc(set.tn):'')):''}</div>
-<details class=ugf><summary>Inspect drivers</summary><div class=urp>${t.d.map((d,i)=>d?`<div class=udr><b>${esc(upDn(d))}</b><span class=m>${roles[i]||'Driver'}${(t.num||{})[d]?' &middot; #'+esc((t.num||{})[d]):''}</span></div>`:'').join('')}
+<details class=ugf><summary>Inspect drivers</summary><div class=urp>${t.d.map((d,i)=>d?`<div class=udr><b>${esc(upDn(d))}</b><span class=m>${roles[i]||'Driver'}${numOn(e)&&(t.num||{})[d]?' &middot; #'+esc((t.num||{})[d]):''}</span></div>`:'').join('')}
 <p class=m style="margin:8px 0 0">Upgrades only belong to the 2 main drivers. A reserve driver who replaces a main driver races in that main driver's car.</p></div></details>
 ${upSpDet(e,t)}
 <details class=ugf><summary>Team actions</summary>
