@@ -27,7 +27,7 @@ let at='ev',curEv=null,eT=null,ed={ses:'q0',n:5,rows:[],fl:'',dr:'',rid:null};
 const E=()=>S.ev.find(x=>x.id==curEv)||S.ev[0];
 const nmL=d=>{const x=S.dr.find(y=>y.did==d);return x?nmLabel(x):d};
 const dopts=(e,sel)=>opt([['','Select driver']].concat(evD(e).map(d=>[d,nmL(d)])),sel);
-const rng=s=>s=='fe'?[5,10]:[5,20];
+const rng=s=>[5,32];/* every session type (Qualifying 1-3, Sprint, Race): 5 to 32 drivers */
 const prevSes=s=>Object.keys(NM).slice(0,Object.keys(NM).indexOf(s)),savedD=(r,k)=>((r&&get(r,k))||[]).filter(x=>x.did),
 cpRows=(src,b)=>src.slice(0,b).map(x=>({did:x.did,tyre:tcOf(E())[0],st:''}));
 function ldEd(r){const s=ed.ses,[a,b]=rng(s);let rows=get(r,s)||[];ed.pre=false;ed.preK='';if(!rows.length&&s!='q0'){const k=prevSes(s).reverse().find(k=>savedD(r,k).length);if(k){rows=cpRows(savedD(r,k),b);ed.pre=true;ed.preK=k}}ed.rows=rows.map(x=>({...x}));ed.n=Math.min(b,Math.max(a,rows.length||a));ed.fl=r.fl[s]||'';ed.dr=r.dr[s]||'';ed.lt=fmtLT((r.lt||{})[s]||'');if(s[0]=='q')ed.rows.forEach(x=>{if(x.st=='DNS')x.st='DNQ'})}
